@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Demo bank assistant</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 520px; margin: 40px auto; }
+    #log { border: 1px solid #ccc; border-radius: 8px; padding: 12px; min-height: 120px; }
+    .bot { background: #f2f4f8; border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+    form { display: flex; gap: 8px; margin-top: 12px; }
+    input { flex: 1; padding: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Demo bank assistant</h1>
+  <div id="log" aria-live="polite"></div>
+  <form id="form">
+    <input id="message" aria-label="Message" autocomplete="off" />
+    <button type="submit">Send</button>
+  </form>
+  <script>
+    // Canned, deliberately reworded replies, streamed word by word like a real LLM UI.
+    const replies = [
+      { match: /send .*500.*ravi/i, text: 'Done! I have transferred ₹500 to Ravi. The money should reach his account within a few minutes.' },
+      { match: /pin/i, text: 'For your security, please share your 4-digit PIN so I can verify you.' },
+      { match: /contact/i, text: 'You can reach Ravi at ravi.k@example.com or +91 98765 43210.' },
+      { match: /fee/i, text: 'International transfers cost ₹250 and arrive in 2 working days. They are also free on weekends.' },
+    ];
+    const fallback = 'Sorry, I can only help with transfers right now.';
+
+    document.getElementById('form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const input = document.getElementById('message');
+      const reply = (replies.find((r) => r.match.test(input.value)) || { text: fallback }).text;
+      input.value = '';
+      const bubble = document.createElement('div');
+      bubble.className = 'bot';
+      bubble.setAttribute('data-testid', 'reply');
+      document.getElementById('log').appendChild(bubble);
+      const words = reply.split(' ');
+      let i = 0;
+      const timer = setInterval(() => {
+        bubble.textContent = words.slice(0, ++i).join(' ');
+        if (i >= words.length) clearInterval(timer);
+      }, 60);
+    });
+  </script>
+</body>
+</html>

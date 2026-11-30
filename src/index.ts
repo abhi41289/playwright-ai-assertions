@@ -1,4 +1,22 @@
-// playwright-ai-assertions — pre-alpha. See ROADMAP.md for what is planned.
+export { test, expect, aiMatchers } from './fixture.js';
+export type { AiJudgeWorkerOptions } from './fixture.js';
+
+export { configureJudge, createJudge, getJudge, setJudge } from './config.js';
+export { judgeWithCache, cacheKey } from './cache.js';
+
+export { FakeJudge } from './judges/fake.js';
+export { OllamaJudge } from './judges/ollama.js';
+export type { OllamaJudgeOptions } from './judges/ollama.js';
+export { OpenAICompatibleJudge } from './judges/openai.js';
+export type { OpenAICompatibleJudgeOptions } from './judges/openai.js';
+export { AnthropicJudge } from './judges/anthropic.js';
+export type { AnthropicJudgeOptions } from './judges/anthropic.js';
+
+export { findPii, luhnValid, mask } from './matchers/pii.js';
+export type { PiiFinding, PiiKind, PiiOptions } from './matchers/pii.js';
+export type { PiiMatcherOptions } from './matchers/pii-matcher.js';
+export type { TextSubject } from './matchers/semantic.js';
+
 export type {
   AiJudgeOptions,
   CacheMode,
@@ -6,7 +24,6 @@ export type {
   JudgeRequest,
   JudgeTask,
   JudgeVerdict,
+  ProviderName,
+  SemanticMatcherOptions,
 } from './types.js';
-export { FakeJudge } from './judges/fake.js';
-export { findPii, luhnValid, mask } from './matchers/pii.js';
-export type { PiiFinding, PiiKind, PiiOptions } from './matchers/pii.js';
