@@ -1,0 +1,57 @@
+{
+  "name": "playwright-ai-assertions",
+  "version": "0.0.1",
+  "description": "Local-first, CI-stable semantic assertions for Playwright. Test LLM and AI-generated UI content with expect().",
+  "keywords": [
+    "playwright",
+    "testing",
+    "llm",
+    "ai",
+    "assertions",
+    "semantic",
+    "llm-as-judge",
+    "hallucination",
+    "ollama",
+    "e2e"
+  ],
+  "author": "Abhishek Raj P (https://github.com/abhi41289)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abhi41289/playwright-ai-assertions.git"
+  },
+  "homepage": "https://github.com/abhi41289/playwright-ai-assertions#readme",
+  "bugs": "https://github.com/abhi41289/playwright-ai-assertions/issues",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "peerDependencies": {
+    "@playwright/test": ">=1.40.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.11",
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

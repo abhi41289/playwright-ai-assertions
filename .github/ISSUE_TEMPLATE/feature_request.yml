@@ -1,0 +1,17 @@
+name: Feature or matcher idea
+description: Suggest a new matcher, judge provider or capability
+labels: [enhancement]
+body:
+  - type: textarea
+    id: usecase
+    attributes:
+      label: What are you trying to test?
+      description: Describe the AI feature and why existing Playwright matchers fall short.
+    validations:
+      required: true
+  - type: textarea
+    id: api
+    attributes:
+      label: Proposed API
+      render: ts
+      placeholder: "await expect(reply).toXxx(...)"
