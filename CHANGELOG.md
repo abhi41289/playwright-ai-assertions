@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.1.0-alpha.0 (unreleased)
+
+First working version.
+
+- Matchers: `toMatchMeaning`, `toSatisfy`, `toBeGroundedIn`, `toNotLeakPII` for strings and Locators, with `.not` support
+- Locators: waits for text to stop changing before judging (streamed replies)
+- Judges: Ollama (default), OpenAI-compatible, Anthropic, and `FakeJudge` for tests; no SDK dependencies
+- Verdict cache with `record`, `replay` and `off` modes
+- `aiJudge` worker option for `playwright.config.ts`, plus `aiMatchers` and `configureJudge` for custom setups
+- Verdict, score, reasoning and token usage attached to the HTML report
+- PII detection for email, phone, Luhn-checked card numbers, PAN, Aadhaar and IBAN, always masked

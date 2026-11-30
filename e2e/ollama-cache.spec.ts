@@ -1,0 +1,82 @@
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { configureJudge, expect, test } from '../src/index.js';
+
+// Exercises the real Ollama judge code path end to end, against a local mock of Ollama's /api/chat.
+let server: Server;
+let baseUrl: string;
+let requests = 0;
+const cacheDir = mkdtempSync(join(tmpdir(), 'ai-judge-e2e-'));
+
+test.describe.configure({ mode: 'serial' });
+
+test.beforeAll(async () => {
+  server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk: Buffer) => (body += chunk.toString()));
+    req.on('end', () => {
+      requests++;
+      const prompt = JSON.parse(body) as { model: string; format: string; messages: Array<{ content: string }> };
+      const userPrompt = prompt.messages[1]?.content ?? '';
+      const score = userPrompt.includes('Ravi') ? 0.92 : 0.1;
+      res.setHeader('content-type', 'application/json');
+      res.end(
+        JSON.stringify({
+          model: prompt.model,
+          message: { role: 'assistant', content: JSON.stringify({ score, reasoning: `mock ollama, format=${prompt.format}` }) },
+          prompt_eval_count: 150,
+          eval_count: 18,
+        }),
+      );
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+test.afterAll(async () => {
+  await new Promise((resolve) => server.close(resolve));
+  rmSync(cacheDir, { recursive: true, force: true });
+});
+
+test('record: first run calls Ollama and saves the verdict', async ({}, testInfo) => {
+  configureJudge({ provider: 'ollama', model: 'llama3.1:8b', baseUrl, cache: 'record', cacheDir });
+  await expect('Transferred ₹500 to Ravi').toMatchMeaning('the transfer to Ravi worked');
+  expect(requests).toBe(1);
+  expect(readdirSync(cacheDir)).toHaveLength(1);
+
+  const record = JSON.parse(String(testInfo.attachments.at(-1)?.body)) as Record<string, any>;
+  expect(record).toMatchObject({
+    judge: 'ollama:llama3.1:8b',
+    fromCache: false,
+    score: 0.92,
+    verdict: { reasoning: 'mock ollama, format=json', usage: { inputTokens: 150, outputTokens: 18 } },
+  });
+});
+
+test('record: second run reuses the saved verdict without calling Ollama', async () => {
+  configureJudge({ provider: 'ollama', model: 'llama3.1:8b', baseUrl, cache: 'record', cacheDir });
+  await expect('Transferred ₹500 to Ravi').toMatchMeaning('the transfer to Ravi worked');
+  expect(requests).toBe(1);
+});
+
+test('replay: works from saved verdicts even with Ollama unreachable, fails clearly on a miss', async () => {
+  configureJudge({ provider: 'ollama', model: 'llama3.1:8b', baseUrl: 'http://127.0.0.1:9', cache: 'replay', cacheDir });
+  await expect('Transferred ₹500 to Ravi').toMatchMeaning('the transfer to Ravi worked');
+
+  const error = await expect('A different reply')
+    .toMatchMeaning('the transfer to Ravi worked')
+    .then(() => undefined, (e: Error) => e);
+  expect(error?.message).toMatch(/No saved verdict for this assertion \(cache mode "replay"/);
+});
+
+test('an unreachable judge fails the assertion with a clear reason, even under .not', async () => {
+  configureJudge({ provider: 'ollama', baseUrl: 'http://127.0.0.1:9', cache: 'off', requestTimeout: 2000 });
+  const error = await expect('anything')
+    .not.toMatchMeaning('something else')
+    .then(() => undefined, (e: Error) => e);
+  expect(error?.message).toMatch(/Could not reach the Ollama judge at http:\/\/127\.0\.0\.1:9\/api\/chat/);
+});

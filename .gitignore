@@ -7,3 +7,5 @@ playwright-report/
 .env.*
 *.log
 .DS_Store
+*.tgz
+.ai-judge-cache-test/

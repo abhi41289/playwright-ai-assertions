@@ -3,17 +3,25 @@ import type { Judge, JudgeRequest, JudgeVerdict } from '../types.js';
 type Rule = (request: JudgeRequest) => JudgeVerdict | undefined;
 
 /**
- * Deterministic judge for unit and end-to-end tests of this package.
- * Add rules for the cases a test needs; anything unmatched uses the fallback.
+ * Deterministic judge for tests. Add rules for the cases a test needs;
+ * anything unmatched gets the fallback verdict (a full pass by default).
+ *
+ * ```ts
+ * const judge = new FakeJudge().when((r) =>
+ *   r.actual.includes('PIN') ? { score: 0, reasoning: 'asks for PIN' } : undefined);
+ * ```
  */
 export class FakeJudge implements Judge {
-  readonly id = 'fake';
+  readonly id: string;
   readonly calls: JudgeRequest[] = [];
   private readonly rules: Rule[] = [];
 
   constructor(
-    private readonly fallback: JudgeVerdict = { pass: true, score: 1, reasoning: 'fake judge: default pass' },
-  ) {}
+    private readonly fallback: JudgeVerdict = { score: 1, reasoning: 'fake judge: default pass' },
+    id = 'fake',
+  ) {
+    this.id = id;
+  }
 
   when(rule: Rule): this {
     this.rules.push(rule);
