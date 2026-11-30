@@ -1,6 +1,6 @@
 {
   "name": "playwright-ai-assertions",
-  "version": "0.0.1",
+  "version": "0.1.0-alpha.0",
   "description": "Local-first, CI-stable semantic assertions for Playwright. Test LLM and AI-generated UI content with expect().",
   "keywords": [
     "playwright",
@@ -42,7 +42,9 @@
     "build": "tsup",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "npm run typecheck && npm test && npm run build"
+    "test:e2e": "playwright test",
+    "check": "npm run typecheck && npm test && npm run test:e2e && npm run build",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "peerDependencies": {
     "@playwright/test": ">=1.40.0"

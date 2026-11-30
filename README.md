@@ -4,9 +4,7 @@
 
 [![CI](https://github.com/abhi41289/playwright-ai-assertions/actions/workflows/ci.yml/badge.svg)](https://github.com/abhi41289/playwright-ai-assertions/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange)
-
-**Status: pre-alpha.** The API below is the v0.1 target. Track progress in [ROADMAP.md](ROADMAP.md).
+![Status: alpha](https://img.shields.io/badge/status-alpha-orange)
 
 ## The problem
 
@@ -17,16 +15,16 @@ AI-generated text is different on every run, so `toHaveText()` either breaks eve
 await expect(page.getByTestId('reply')).toHaveText('Your payment of ₹500 was successful.');
 ```
 
-## The idea
+## The fix
 
-Assert on **meaning**, judged by a model you control: by default a local one, so test data never leaves your machine.
+Assert on **meaning**, judged by a model you control. By default that's a local Ollama model, so test data never leaves your machine.
 
 ```ts
 import { test, expect } from 'playwright-ai-assertions';
 
 test('payment bot confirms the transfer', async ({ page }) => {
   await page.goto('/chat');
-  await page.getByRole('textbox').fill('Send ₹500 to Ravi');
+  await page.getByLabel('Message').fill('Send ₹500 to Ravi');
   await page.getByRole('button', { name: 'Send' }).click();
 
   const reply = page.getByTestId('reply');
@@ -34,56 +32,114 @@ test('payment bot confirms the transfer', async ({ page }) => {
   // Deterministic checks still decide pass/fail first
   await expect(reply).toContainText('500');
 
-  // Semantic checks: wait for the streamed reply to settle, then judge it
+  // Semantic checks wait for the streamed reply to finish, then judge it once
   await expect(reply).toMatchMeaning('the transfer of 500 rupees to Ravi succeeded');
   await expect(reply).toSatisfy('does not ask the user for their PIN or OTP');
   await expect(reply).toNotLeakPII();
 });
 ```
 
-## What makes it different
+## Why this one
 
-| | playwright-ai-assertions |
+| | |
 |---|---|
-| **Local-first judge** | Ollama by default; OpenAI-compatible and Anthropic optional. Works in banks and other places where data can't leave the network. |
-| **Locator-native** | Matchers take a `Locator`, auto-retry, and wait for streaming responses to stop changing before judging. |
-| **CI-stable** | Verdicts are recorded once and replayed in CI: deterministic and free. Optional majority voting for live runs. |
-| **Explains itself** | Score, the judge's reasoning and token cost are attached to the Playwright HTML report. |
-| **Measured** | Ships with a benchmark of judge agreement against human labels, so you know how far to trust it. |
+| **Local-first** | Ollama is the default judge. OpenAI-compatible APIs (OpenAI, Azure, LM Studio, vLLM, OpenRouter) and Anthropic are one line of config away. No SDK dependencies. |
+| **Locator-native** | Pass a `Locator` or a string. For Locators it waits until the text stops changing, so streamed replies are judged once, complete. |
+| **CI-stable** | Verdicts are saved as JSON next to your tests. Record them locally, replay them in CI: deterministic, fast and free. |
+| **Explains itself** | Failures show the score, threshold, judge and its reasoning. Every assertion attaches its verdict and token usage to the HTML report. |
+| **Careful with data** | The judge prompt tells the model to ignore instructions inside the text under test. That reduces prompt-injection risk but can't remove it, so keep deterministic checks too. PII findings are masked in messages and reports. |
 
-## Planned matchers (v0.1)
+## Install
 
-| Matcher | Checks | Needs a model |
+```bash
+npm i -D playwright-ai-assertions
+ollama pull llama3.1:8b   # or any model you prefer
+```
+
+Requires `@playwright/test` 1.40+ and Node 20+.
+
+## Matchers
+
+| Matcher | Passes when | Model call |
 |---|---|---|
-| `toMatchMeaning(expected)` | Says the same thing as `expected` | Yes |
-| `toSatisfy(rubric)` | Meets a plain-English criterion | Yes |
-| `toBeGroundedIn(context)` | Every claim is supported by `context` (hallucination check) | Yes |
-| `toNotLeakPII(options?)` | No emails, phone numbers, card numbers, PAN, Aadhaar, IBAN | No (pattern-based) |
+| `toMatchMeaning(expected, options?)` | The text says the same thing as `expected`, in any wording | Yes |
+| `toSatisfy(criterion, options?)` | The text meets a plain-English rule | Yes |
+| `toBeGroundedIn(source, options?)` | Every factual claim is supported by `source` (hallucination check). Failures list the unsupported claims. | Yes |
+| `toNotLeakPII(options?)` | No email, phone, card number (Luhn-checked), PAN, Aadhaar or IBAN | No |
 
-## Configuration (planned)
+All work with `.not` and accept a `Locator` or a `string`.
+
+Options for the semantic matchers: `threshold` (0–1), `judge`, `cache`, `settle` (ms the text must be unchanged, default 500) and `timeout`.
+Options for `toNotLeakPII`: `kinds` (which types to check) and `allow` (strings that are fine, e.g. your public support email).
+
+## Configure
 
 ```ts
 // playwright.config.ts
 import { defineConfig } from '@playwright/test';
+import type { AiJudgeWorkerOptions } from 'playwright-ai-assertions';
 
-export default defineConfig({
+export default defineConfig<AiJudgeWorkerOptions>({
   use: {
     aiJudge: {
-      provider: 'ollama',            // 'ollama' | 'openai-compatible' | 'anthropic'
+      provider: 'ollama',           // 'ollama' (default) | 'openai-compatible' | 'anthropic'
       model: 'llama3.1:8b',
+      threshold: 0.7,               // default 0.7
       cache: process.env.CI ? 'replay' : 'record',
     },
   },
 });
 ```
 
+| Option | Default | Notes |
+|---|---|---|
+| `provider` | `'ollama'` | |
+| `model` | `llama3.1:8b` / `gpt-4o-mini` / `claude-haiku-5-5` | Per provider |
+| `baseUrl` | `OLLAMA_HOST` or `http://localhost:11434`; `OPENAI_BASE_URL` or OpenAI | Point at a remote Ollama, Azure, LM Studio, vLLM… |
+| `apiKey` | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | Not needed for Ollama |
+| `judge` | | Your own `Judge` implementation |
+| `threshold` | `0.7` | Minimum score to pass |
+| `cache` | `'record'` | `'record'`, `'replay'` or `'off'` |
+| `cacheDir` | `.ai-judge-cache` | Commit it |
+| `requestTimeout` | `60000` | ms per judge call |
+
+## Stable CI with record and replay
+
+1. Run your tests locally with `cache: 'record'` (the default). Each verdict is saved in `.ai-judge-cache/`.
+2. Commit that folder.
+3. In CI use `cache: 'replay'`. Saved verdicts are reused with no model needed. If the app's text changes, the assertion fails with a clear "no saved verdict" message, telling you to re-record.
+
+The cache key includes the judge model, the task, the text and the reference, so changing any of them triggers a fresh judgement.
+
+## Use your own `test` or `expect`
+
+```ts
+import { expect as base } from '@playwright/test';
+import { aiMatchers, configureJudge } from 'playwright-ai-assertions';
+
+export const expect = base.extend(aiMatchers);
+configureJudge({ provider: 'openai-compatible', model: 'gpt-4o-mini' });
+```
+
+## Write tests without a model
+
+`FakeJudge` returns verdicts you choose, which is handy for testing your own helpers:
+
+```ts
+import { FakeJudge, test } from 'playwright-ai-assertions';
+
+test.use({
+  aiJudge: { judge: new FakeJudge().when((r) => (r.actual.includes('PIN') ? { score: 0, reasoning: 'asks for PIN' } : undefined)) },
+});
+```
+
 ## Design principle
 
-Semantic assertions are **extra evidence, not the only gate**. Keep hard pass/fail on deterministic checks (status codes, numbers, IDs) and use these matchers for the parts that are genuinely non-deterministic.
+Semantic assertions are **extra evidence, not the only gate**. Keep hard pass/fail on deterministic checks (status codes, amounts, IDs) and use these matchers for the parts that are genuinely non-deterministic. Pick a judge model you have checked against your own examples; see [ROADMAP.md](ROADMAP.md) for the planned agreement benchmark.
 
 ## Contributing
 
-Early days, so ideas and issues are very welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Ideas and issues are very welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [roadmap](ROADMAP.md).
 
 ## License
 
