@@ -1,0 +1,64 @@
+import type { Judge, JudgeRequest, JudgeVerdict } from '../types.js';
+import { postJson } from './http.js';
+import { buildUserPrompt, parseVerdict, SYSTEM_PROMPT } from './prompt.js';
+
+export interface OpenAICompatibleJudgeOptions {
+  model?: string;
+  /** Default: OPENAI_BASE_URL env var or https://api.openai.com/v1 */
+  baseUrl?: string;
+  /** Default: OPENAI_API_KEY env var. Optional for local servers such as LM Studio. */
+  apiKey?: string;
+  requestTimeout?: number;
+}
+
+interface ChatCompletionResponse {
+  choices?: Array<{ message?: { content?: string | null } }>;
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
+}
+
+/** Judge for OpenAI and any OpenAI-compatible API (Azure OpenAI, LM Studio, vLLM, OpenRouter, ...). */
+export class OpenAICompatibleJudge implements Judge {
+  readonly id: string;
+  private readonly model: string;
+  private readonly baseUrl: string;
+  private readonly apiKey: string | undefined;
+  private readonly timeout: number;
+
+  constructor(options: OpenAICompatibleJudgeOptions = {}) {
+    this.model = options.model ?? 'gpt-4o-mini';
+    this.baseUrl = (options.baseUrl ?? process.env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1').replace(/\/+$/, '');
+    this.apiKey = options.apiKey ?? process.env.OPENAI_API_KEY;
+    this.timeout = options.requestTimeout ?? 60_000;
+    this.id = `openai-compatible:${this.model}`;
+  }
+
+  async evaluate(request: JudgeRequest): Promise<JudgeVerdict> {
+    const headers: Record<string, string> = {};
+    if (this.apiKey) headers.authorization = `Bearer ${this.apiKey}`;
+
+    const data = (await postJson(
+      `${this.baseUrl}/chat/completions`,
+      {
+        model: this.model,
+        temperature: 0,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: buildUserPrompt(request) },
+        ],
+      },
+      headers,
+      this.timeout,
+      'OpenAI-compatible',
+    )) as ChatCompletionResponse;
+
+    const verdict: JudgeVerdict = parseVerdict(data.choices?.[0]?.message?.content ?? '');
+    if (data.usage) {
+      verdict.usage = {
+        inputTokens: data.usage.prompt_tokens ?? 0,
+        outputTokens: data.usage.completion_tokens ?? 0,
+      };
+    }
+    return verdict;
+  }
+}

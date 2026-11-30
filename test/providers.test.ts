@@ -1,0 +1,112 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AnthropicJudge } from '../src/judges/anthropic.js';
+import { OllamaJudge } from '../src/judges/ollama.js';
+import { OpenAICompatibleJudge } from '../src/judges/openai.js';
+
+const request = { task: 'meaning' as const, actual: 'Paid ₹500 to Ravi', reference: 'payment to Ravi succeeded' };
+
+function mockFetch(status: number, body: unknown) {
+  const fn = vi.fn(async (_url: string, _init: RequestInit) => new Response(JSON.stringify(body), { status }));
+  vi.stubGlobal('fetch', fn);
+  return fn;
+}
+
+function sentBody(fn: ReturnType<typeof mockFetch>): Record<string, unknown> {
+  return JSON.parse(String(fn.mock.calls[0]?.[1].body)) as Record<string, unknown>;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+describe('OllamaJudge', () => {
+  it('calls /api/chat with JSON format and temperature 0', async () => {
+    const fetch = mockFetch(200, {
+      message: { content: '{"score": 0.95, "reasoning": "same"}' },
+      prompt_eval_count: 120,
+      eval_count: 20,
+    });
+    const judge = new OllamaJudge({ model: 'qwen2.5:7b', baseUrl: 'http://gpu-box:11434/' });
+    const verdict = await judge.evaluate(request);
+
+    expect(fetch.mock.calls[0]?.[0]).toBe('http://gpu-box:11434/api/chat');
+    expect(sentBody(fetch)).toMatchObject({ model: 'qwen2.5:7b', stream: false, format: 'json', options: { temperature: 0 } });
+    expect(verdict).toEqual({ score: 0.95, reasoning: 'same', usage: { inputTokens: 120, outputTokens: 20 } });
+    expect(judge.id).toBe('ollama:qwen2.5:7b');
+  });
+
+  it('uses OLLAMA_HOST and adds a scheme when missing', async () => {
+    vi.stubEnv('OLLAMA_HOST', '0.0.0.0:11434');
+    const fetch = mockFetch(200, { message: { content: '{"score":1}' } });
+    await new OllamaJudge().evaluate(request);
+    expect(fetch.mock.calls[0]?.[0]).toBe('http://0.0.0.0:11434/api/chat');
+  });
+
+  it('explains when Ollama is not reachable', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('fetch failed'); }));
+    await expect(new OllamaJudge().evaluate(request)).rejects.toThrow(/Could not reach the Ollama judge/);
+  });
+
+  it('surfaces HTTP errors, e.g. a model that is not pulled', async () => {
+    mockFetch(404, { error: 'model "llama3.1:8b" not found, try pulling it first' });
+    await expect(new OllamaJudge().evaluate(request)).rejects.toThrow(/HTTP 404.*not found/);
+  });
+
+  it('times out slow judges', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+          }),
+      ),
+    );
+    await expect(new OllamaJudge({ requestTimeout: 20 }).evaluate(request)).rejects.toThrow(/timed out after 20 ms/);
+  });
+});
+
+describe('OpenAICompatibleJudge', () => {
+  it('sends bearer auth and json response format', async () => {
+    const fetch = mockFetch(200, {
+      choices: [{ message: { content: '{"score":0.2,"reasoning":"different"}' } }],
+      usage: { prompt_tokens: 50, completion_tokens: 9 },
+    });
+    const verdict = await new OpenAICompatibleJudge({ apiKey: 'sk-test', baseUrl: 'http://localhost:1234/v1/' }).evaluate(request);
+
+    expect(fetch.mock.calls[0]?.[0]).toBe('http://localhost:1234/v1/chat/completions');
+    expect((fetch.mock.calls[0]?.[1].headers as Record<string, string>).authorization).toBe('Bearer sk-test');
+    expect(sentBody(fetch)).toMatchObject({ model: 'gpt-4o-mini', temperature: 0, response_format: { type: 'json_object' } });
+    expect(verdict).toEqual({ score: 0.2, reasoning: 'different', usage: { inputTokens: 50, outputTokens: 9 } });
+  });
+
+  it('omits auth for local servers without a key', async () => {
+    vi.stubEnv('OPENAI_API_KEY', '');
+    const fetch = mockFetch(200, { choices: [{ message: { content: '{"score":1}' } }] });
+    await new OpenAICompatibleJudge({ baseUrl: 'http://localhost:1234/v1' }).evaluate(request);
+    expect((fetch.mock.calls[0]?.[1].headers as Record<string, string>).authorization).toBeUndefined();
+  });
+});
+
+describe('AnthropicJudge', () => {
+  it('calls the Messages API with the right headers', async () => {
+    const fetch = mockFetch(200, {
+      content: [{ type: 'text', text: '{"score":0.8,"reasoning":"ok"}' }],
+      usage: { input_tokens: 70, output_tokens: 12 },
+    });
+    const verdict = await new AnthropicJudge({ apiKey: 'key' }).evaluate(request);
+
+    expect(fetch.mock.calls[0]?.[0]).toBe('https://api.anthropic.com/v1/messages');
+    const headers = fetch.mock.calls[0]?.[1].headers as Record<string, string>;
+    expect(headers['x-api-key']).toBe('key');
+    expect(headers['anthropic-version']).toBe('2023-06-01');
+    expect(sentBody(fetch)).toMatchObject({ temperature: 0, max_tokens: 512 });
+    expect(verdict).toEqual({ score: 0.8, reasoning: 'ok', usage: { inputTokens: 70, outputTokens: 12 } });
+  });
+
+  it('fails clearly without an API key', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', '');
+    await expect(new AnthropicJudge().evaluate(request)).rejects.toThrow(/needs an API key/);
+  });
+});
