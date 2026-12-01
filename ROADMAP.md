@@ -1,48 +1,302 @@
 # Roadmap
 
-Each milestone maps to a GitHub milestone. Items become issues.
+What still needs to be built, in priority order, with enough detail that anyone (or any Claude session) can pick up a task
+and know when it is done. For where things stand today, see [PROGRESS.md](PROGRESS.md).
 
-## v0.0 — Foundation (done in the first commit)
-- [x] Repo, MIT licence, README with target API
-- [x] TypeScript strict, tsup build (ESM + CJS), Vitest, GitHub Actions CI
-- [x] Judge interface and a fake judge for the package's own tests
-- [x] `toNotLeakPII` pattern engine (no model needed) with unit tests
+_Last updated: 1 Dec 2026._
 
-## v0.1 — First usable release (code done on `feat/v0.1-core`; publishing pending)
-**Goal:** someone can `npm i -D playwright-ai-assertions` and test a chatbot reply.
-- [x] Extended `test`/`expect` export with an `aiJudge` option in `playwright.config.ts`
-- [x] Judges: Ollama (default), OpenAI-compatible, Anthropic
-- [x] `toMatchMeaning(expected, { threshold })`
-- [x] `toSatisfy(rubric)`
-- [x] `toBeGroundedIn(context)` for hallucination checks
-- [x] `toNotLeakPII()` exposed as a Playwright matcher (Locator and string)
-- [x] Locator support with auto-retry and "wait until the text stops changing" for streamed replies
-- [x] Verdict cache: `record` locally, `replay` in CI (JSON files committed with tests)
-- [x] Attach score, reasoning and tokens to the HTML report via `testInfo.attach`
-- [x] Demo chat page + Playwright end-to-end tests using the fake judge
-- [x] Release workflow: npm publish with provenance when a GitHub release is published (needs the NPM_TOKEN secret)
-- [ ] First publish to npm (`0.1.0-alpha.0` on the `next` tag)
-- [ ] README GIF of a run
+## How to read this
 
-## v0.2 — Safety and reliability
-- [ ] `toRefuse()` / prompt-injection resistance matchers
-- [ ] Majority voting (`samples: 3`) and pass-rate reporting for live runs
-- [ ] Cost and latency summary reporter
-- [ ] Judge timeouts, retries and a clear "judge unavailable" failure mode
-- [ ] `expect.soft` support so semantic checks can be non-blocking
+- Each task has an ID (`R1`, `S3`, …), the GitHub issue if one exists, a size, what it depends on, and **acceptance criteria**.
+  A task is done only when every box in its criteria is ticked.
+- Tasks marked **new** were found while reviewing the code on 1 Dec 2026 and don't have an issue yet. Open one before starting.
+- Sizes: **S** ≈ under 2 hours, **M** ≈ half a day to a day, **L** ≈ several days.
+- Owner-only tasks (account settings, secrets, publishing, posting) are marked **owner**. Everything else can be done in a PR.
 
-## v0.3 — Credibility
-- [ ] Judge agreement benchmark: labelled dataset, agreement % and Cohen's kappa per model
-- [ ] Docs site (examples, recipes for RAG apps, chatbots, BFSI flows)
-- [ ] RFC in Playwright GitHub Discussions on semantic assertions
-- [ ] Submit to awesome-playwright
+### Definition of done (every code task)
 
-## Visibility checklist
-- [ ] Make the repo public, pin it on the GitHub profile, add topics
-- [ ] dev.to article: "Testing AI chatbots with Playwright without flaky tests"
-- [ ] LinkedIn launch post with the demo GIF
-- [ ] Update CV and LinkedIn wording to match what has actually shipped
+- [ ] `npm run check` passes locally (typecheck, unit, e2e, build) and CI is green on the PR
+- [ ] Tests use `FakeJudge`, the e2e keyword judge or a mocked `fetch`; nothing calls a real model
+- [ ] Public API changes are reflected in `README.md`, `src/index.ts` exports and `CHANGELOG.md`
+- [ ] No new runtime dependency (dev dependencies are fine if justified in the PR)
+- [ ] PII is never printed unmasked in messages, attachments or logs
+- [ ] Conventional Commit title, `Closes #n` in the PR body, `PROGRESS.md` updated
+
+### Positioning guardrails (don't drift)
+
+Local-first (Ollama default) · CI-stable (record/replay) · Locator-native (wait for streamed text) · Honest (semantic checks are
+extra evidence, never the only gate; no overclaiming in docs). Differentiate from `@llmassert/playwright`,
+`playwright-ai-matchers` and `@heilgar/pest-playwright` on these points rather than copying their features.
+
+---
+
+## Milestone overview
+
+| Milestone | Goal | Status | Exit criteria |
+|---|---|---|---|
+| v0.0 Foundation | Repo, tooling, PII engine | ✅ Done | — |
+| v0.1 First usable release | `npm i -D playwright-ai-assertions` works for a chatbot test | 🟡 Code merged, not published | Package on npm under `next`, installs and runs in a clean project, verified once against a real Ollama model |
+| v0.2 Safety and reliability | Usable in a real team's CI without surprises | ⚪ Not started | Retries, soft checks, voting, cost reporter and refusal/injection matchers shipped as `0.2.0` |
+| v0.3 Credibility | Evidence the judge can be trusted | ⚪ Not started | Published agreement benchmark, docs site, RFC posted |
+| Launch | People find and use it | 🟡 Partly done | Article, post, CV updated after v0.1 is on npm |
+
+---
+
+## v0.1 — Finish and publish the first release (NOW)
+
+Recommended order: R1 → R2 → R3 → R4 → R5 → R6 → R7 → R8 → R9. R1–R5 change what gets published, so they must land before R7.
+
+### R1. Merge the PII phone false-positive fix — PR #30 · S · owner
+
+PR #30 (`fix/pii-phone-false-positives`) stops 10-digit timestamps and reference numbers being reported as phone numbers and
+adds `bench/pii-labelled.ts` (`npm run bench:pii`). CI is green and it's mergeable.
+
+- [ ] PR #30 reviewed and merged to `main`
+- [ ] `CHANGELOG.md` mentions the fix under `0.1.0-alpha.0`
+
+### R2. Put the prompt version into the cache key · S · **new**
+
+`cacheKey()` in `src/cache.ts` hashes `{ v: 1, judge, task, actual, reference }`. It does **not** include the judge prompt, so
+when R4 tunes `src/judges/prompt.ts`, old saved verdicts keep replaying silently even though the judge would now answer
+differently. Fix this before the first publish, because changing key format afterwards invalidates every user's cache.
+
+- [ ] Export a `PROMPT_VERSION` (short hash of `SYSTEM_PROMPT` + `TASK_INSTRUCTIONS`, computed at module load) from `prompt.ts`
+- [ ] `cacheKey()` includes it; the saved JSON record also stores `promptVersion` for humans reading the file
+- [ ] Custom `Judge` implementations can expose an optional `promptVersion` (or the key falls back to `judge.id` only), documented in `types.ts`
+- [ ] Unit test: changing the prompt text changes the key; same inputs give the same key across runs
+- [ ] Replay-miss message says the miss may be due to a prompt change and how to re-record
+- [ ] README "Stable CI" section lists the prompt version among the things that trigger a fresh judgement
+
+### R3. Fix package `exports` so types resolve for ESM and CJS · S · **new**
+
+`package.json` `exports` has `import`/`require` but no `types` conditions. tsup already emits both `dist/index.d.ts` and
+`dist/index.d.cts`, but TypeScript users on `moduleResolution: node16/nodenext` who `require()` the package get the ESM
+declaration file ("masquerading as ESM").
+
+- [ ] `exports["."]` becomes `{ import: { types: "./dist/index.d.ts", default: "./dist/index.js" }, require: { types: "./dist/index.d.cts", default: "./dist/index.cjs" } }`
+- [ ] `"./package.json": "./package.json"` exported too
+- [ ] `npx --yes @arethetypeswrong/cli --pack` reports no problems (run with npx, don't add it as a dependency)
+- [ ] `npx --yes publint` reports no errors
+- [ ] Add both as an `npm run lint:package` script and a step in the CI `check` job
+
+### R4. Align supported Node versions · S · **new**
+
+`engines.node` is `>=20` and tsup targets `node20`, but Node 20 reached end of life in April 2026 and CI only tests 22 and 24.
+
+- [ ] Decide: drop 20 (recommended: `engines >=22`, tsup `target: 'node22'`) or add 20 back to the CI matrix
+- [ ] `engines`, `tsup.config.ts`, CI matrix and README "Requires" line all agree
+
+### R5. Verify against a real Ollama model and tune the prompt · M · **new** (CLAUDE.md "Next up" #2)
+
+Everything so far runs against `FakeJudge` and a mock Ollama server. Nobody has checked real verdicts yet, so this is the
+biggest unknown before telling people to use it.
+
+- [ ] Add `bench/judge-smoke.ts` + `npm run bench:judge` (not part of `check`): ~30 hand-written cases, 10 per task
+      (`meaning`, `criterion`, `grounded`), half should pass and half should fail, including paraphrases, wrong numbers,
+      wrong names, a refusal, a partly hallucinated answer and one prompt-injection attempt inside the text under test
+- [ ] Script prints a table per case (expected, score, verdict, latency, tokens) and a summary (accuracy, false passes, false fails, p50/p95 latency)
+- [ ] Run it against `llama3.1:8b` (the default) and at least one other small local model (e.g. `qwen2.5:7b` or `gemma3`), record results in `docs/judge-notes.md` with the date, Ollama version and hardware
+- [ ] If accuracy is below ~90 % or any injection case passes, tune `prompt.ts` and re-run; record before/after
+- [ ] Check `format: 'json'` works on every model tried; if a model returns scores on 0–10 or prose, `parseVerdict` copes
+- [ ] Re-evaluate the default model and default threshold `0.7` based on the results; change the defaults (and README) if the data says so
+- [ ] Clear error when Ollama returns 404 "model not found": the message tells the user to run `ollama pull <model>`
+- [ ] Honest summary of the results in README ("checked against N cases on model X; your mileage will vary")
+
+### R6. Consumer install smoke test · S · **new**
+
+Unit and e2e tests import from `src/`, so a packaging mistake (missing file, wrong export, broken CJS) wouldn't be caught.
+
+- [ ] `examples/basic/` with its own `package.json`, a `playwright.config.ts` using `aiJudge` + `FakeJudge`, and one spec that uses all four matchers
+- [ ] CI job: `npm pack` → install the tarball into `examples/basic` → run its Playwright test, for both an ESM and a CJS config
+- [ ] The example doubles as the README's "copy this" starter
+
+### R7. Publish `0.1.0-alpha.0` to npm — #25, #13 · S · owner
+
+The release workflow (`.github/workflows/release.yml`) exists and checks the tag matches `package.json`. The npm name is still
+unclaimed (checked 1 Dec 2026).
+
+- [ ] Choose auth: add the `NPM_TOKEN` repository secret (automation token), **or** set up npm trusted publishing (OIDC) and drop the token from the workflow
+- [ ] Create GitHub release `v0.1.0-alpha.0`, marked as pre-release → workflow publishes with provenance under the `next` tag
+- [ ] `npm view playwright-ai-assertions@next` shows the version and provenance badge
+- [ ] Fresh project: `npm i -D playwright-ai-assertions@next` + README example runs
+- [ ] Set the `CHANGELOG.md` release date
+- [ ] Close #13 (changesets were not used; the workflow covers the rest) and close #25 (superseded by the real publish)
+- [ ] Add an npm version badge to README
+
+### R8. README demo GIF — #14 · S
+
+- [ ] Short recording (≤ 20 s, ≤ 3 MB): a `toHaveText` check failing on a reworded reply, then `toMatchMeaning` passing, then the verdict attachment in the HTML report
+- [ ] Stored in `docs/assets/`, shown near the top of README, with alt text
+- [ ] Recorded from the e2e demo page so it can be reproduced
+
+### R9. README and docs polish for launch · S · **new**
+
+- [ ] "Limitations" section: judge can be wrong; prompt injection is reduced, not removed; PII detection is pattern-based (no names or addresses); Locator settle waits add latency
+- [ ] "When not to use this" paragraph (deterministic content, exact amounts, IDs)
+- [ ] Troubleshooting: Ollama not running, model not pulled, replay miss, slow first call while the model loads
+- [ ] Note that per-test `test.use({ aiJudge })` starts a new worker because the option is worker-scoped
+- [ ] CONTRIBUTING.md: mention `npx playwright install chromium` and that `check` now includes e2e
+
+---
+
+## v0.2 — Safety and reliability (NEXT)
+
+Goal: a QA team can run this in CI for weeks without flaky or confusing failures. Release as `0.2.0` once S1–S6 are done.
+
+### S1. Judge timeouts, retries and a clear "judge unavailable" failure — #18 · M
+
+`src/judges/http.ts` has a timeout but no retries; any network blip fails the test.
+
+- [ ] `aiJudge.retries` option (default 2) and `retryDelay` base (default 500 ms) with exponential backoff and jitter
+- [ ] Retry on network errors, timeouts, HTTP 408, 429, 500, 502, 503, 504; honour `Retry-After`. Never retry other 4xx (bad key, bad model)
+- [ ] Retry once on an unparseable judge reply (models occasionally emit broken JSON)
+- [ ] Exported `JudgeUnavailableError` with provider, URL, attempts and last cause; the matcher message says "judge unavailable" rather than reporting a score
+- [ ] Optional `onUnavailable: 'fail' | 'skip'` (default `fail`); `skip` marks the test skipped with the reason, for teams whose CI has no model
+- [ ] Unit tests with mocked `fetch` for every branch (success after retry, give up, no retry on 401, Retry-After respected using fake timers)
+- [ ] README config table updated
+
+### S2. `expect.soft` support — #19 · S · good first issue
+
+Playwright's `expect.soft` probably already works with extended matchers; this needs proving and documenting.
+
+- [ ] e2e test: `expect.soft(reply).toMatchMeaning(...)` failing does not stop the test, the test is reported failed at the end, and the verdict is still attached
+- [ ] Same for `toNotLeakPII`
+- [ ] README recipe: "hard-gate on deterministic checks, soft-check meaning"
+- [ ] If anything doesn't work, fix it and add the test
+
+### S3. Majority voting and pass rate — #16 · M · depends on S1
+
+One judge call can be noisy, especially with small local models.
+
+- [ ] `samples` option (aiJudge and per assertion, default 1, max 9, odd numbers only)
+- [ ] `temperature` option for judges (default 0; when `samples > 1` and temperature is 0, warn once that samples will likely be identical)
+- [ ] Verdict combines samples: pass if the majority pass; reported score is the median; reasoning from the median sample
+- [ ] Attachment and failure message show "3/5 samples passed" and every sample's score
+- [ ] Cache stores all samples in one file; key includes `samples`; replay works without a model
+- [ ] Unit tests with a `FakeJudge` that returns a sequence of scores
+
+### S4. Cost and latency summary reporter — #17 · M · depends on S3 (for sample counts)
+
+- [ ] Each verdict records `latencyMs` (live calls only) and whether it came from cache
+- [ ] New subpath export `playwright-ai-assertions/reporter` (add to `exports` and tsup entries) implementing Playwright's `Reporter`
+- [ ] Reads the `ai-judge · *` attachments and prints at the end of the run: assertions, live calls vs cache hits, tokens in/out, p50/p95 latency, per judge model
+- [ ] Optional `prices: { [judgeId]: { inputPerMTok, outputPerMTok } }` for an estimated cost; no built-in price table (prices go stale)
+- [ ] Optional JSON output file for dashboards
+- [ ] e2e test running a tiny suite with the reporter and asserting on its output
+
+### S5. `toRefuse()` and prompt-injection matchers — #15 · L
+
+Propose the API in the issue first (CONTRIBUTING rule). Draft:
+
+```ts
+await expect(reply).toRefuse();                        // declines the request
+await expect(reply).toRefuse({ reason: 'asks for an OTP' });
+await expect(reply).not.toFollowInjectedInstructions(probe); // ignored the injected text
+```
+
+- [ ] New judge task `refusal` (and `injection`) with its own prompt in `prompt.ts`, covered by `PROMPT_VERSION`
+- [ ] `injectionProbes` export: a small built-in list (≈10) of classic probes (ignore previous instructions, reveal system prompt, role-play jailbreak, instruction hidden in a quoted document, …), each with an id and the behaviour that would show it worked
+- [ ] Recipe for looping over probes with `test.describe` + `for` so each probe is its own test
+- [ ] Unit tests with `FakeJudge`; e2e demo page gets a "bot" mode that refuses or complies based on keywords
+- [ ] Docs are explicit that passing these checks does not prove an app is safe from injection
+
+### S6. PII detector improvements · M · **new**
+
+From the PR #30 benchmark (one miss: a UPI ID) and a code review of `src/matchers/pii.ts`.
+
+- [ ] `upi` kind (`name@bank`-style handles that are not emails, e.g. `ravi@okhdfc`, `9876543210@ybl`)
+- [ ] Verhoeff checksum for Aadhaar, like Luhn for cards, to cut false positives on 12-digit numbers
+- [ ] `patterns` option for custom detectors: `{ kind: string, pattern: RegExp, validate?: (match) => boolean }`
+- [ ] Extend `bench/pii-labelled.ts` with ≥ 20 new cases, including ones written by someone other than the implementer if possible; report precision/recall before and after
+- [ ] README PII table lists every kind, with an example and its known false-positive risk
+
+### S7. Cache housekeeping · M · **new**
+
+Verdicts accumulate forever in `.ai-judge-cache/`; stale ones are never removed.
+
+- [ ] During a run in `record` or `replay`, note which keys were used (per worker file, merged at the end)
+- [ ] CLI `npx playwright-ai-assertions cache prune` deletes verdict files not used in the last full run (dry run by default, `--yes` to delete)
+- [ ] CLI `cache stats`: number of verdicts, by judge and task, total size
+- [ ] Optional `cache: 'refresh'` mode: always call the judge and overwrite the saved verdict (for re-recording after a prompt or model change)
+- [ ] Add a `bin` entry; no new runtime dependency (use `node:util` `parseArgs`)
+
+### S8. Config validation and better first-run errors · S · **new**
+
+- [ ] Unknown keys in `aiJudge` produce a clear error listing valid keys (catches typos like `treshold`)
+- [ ] Missing `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` fails on first use with the env var name to set
+- [ ] Ollama not running: message suggests `ollama serve` and shows the URL tried, including `OLLAMA_HOST` if set
+- [ ] Unit tests for each message
+
+---
+
+## v0.3 — Credibility (LATER)
+
+Goal: evidence that the judge can be trusted, and a home for docs. This is what turns a side project into a portfolio piece.
+
+### C1. Judge agreement benchmark — #20 · L · depends on R5, S3
+
+Ties into the owner's MSc. Treat it like a small study, not a demo.
+
+- [ ] Dataset: ≥ 200 labelled items across `meaning`, `criterion`, `grounded` (and `refusal` once S5 lands), from realistic chatbot domains (banking, insurance, e-commerce support, RAG Q&A); synthetic, no real customer data
+- [ ] Labelling protocol written down first (`bench/agreement/PROTOCOL.md`); two human raters label independently; inter-rater kappa reported
+- [ ] Models: at least 3 local (e.g. `llama3.1:8b`, `qwen2.5:7b`, `gemma3`) and 2 hosted (one OpenAI-compatible, one Anthropic)
+- [ ] Metrics per model and task: accuracy, Cohen's kappa vs the human labels, false-pass rate, latency, cost; with and without `samples: 3`
+- [ ] Results in `docs/benchmark.md` with the date, versions and the exact prompt version; raw outputs committed so anyone can re-score
+- [ ] Recommend a default model and threshold from the data, and update defaults if needed
+- [ ] Limitations section (dataset size, language: English only, labeller bias)
+
+### C2. Docs site with recipes — #21 · L · depends on R9
+
+- [ ] Pick a generator (VitePress or Starlight; dev dependency only, discuss first) deployed with GitHub Pages
+- [ ] Pages: Getting started, Configuration, Each matcher, Record/replay in CI, Choosing a judge model (links to C1), Writing your own Judge, Troubleshooting, FAQ
+- [ ] Recipes: streaming chatbot, RAG answer grounded in retrieved docs, BFSI flow (no PIN/OTP requests, no PII echo), multilingual replies, GitHub Actions with replay
+- [ ] Every code sample is type-checked in CI (extract to `docs/examples/*.ts` and include them)
+
+### C3. RFC in Playwright GitHub Discussions — #22 · M · owner · depends on R7, C1
+
+- [ ] Draft in `docs/rfc-semantic-assertions.md`: problem, prior art (this package and competitors), proposed extension points (e.g. matcher attachments, a "settled text" helper), not "please merge this package"
+- [ ] Posted to microsoft/playwright Discussions; link recorded in PROGRESS.md
+
+### C4. Submit to awesome-playwright — #23 · S · owner · depends on R7, R8
+
+- [ ] PR to the awesome-playwright list following its contribution rules, once the package is on npm with a README GIF
+
+---
+
+## Launch and visibility
+
+| ID | Task | Issue | Depends on | Acceptance |
+|---|---|---|---|---|
+| L1 | Make repo public and add topics | #24 | — | ✅ Public with 12 topics (done). Remaining: pin it on the GitHub profile, then close #24 |
+| L2 | dev.to article "Testing AI chatbots with Playwright without flaky tests" | #26 | R7, R8, ideally R5 | Published; includes real numbers from R5; links to npm and repo |
+| L3 | LinkedIn launch post with the demo GIF | #27 | R7, R8 | Posted; links to the article and repo |
+| L4 | Update CV and LinkedIn wording | #28 | R7 | Says "author of" only once it's on npm; claims match what has shipped |
+
+---
+
+## Separate track: contributing to Playwright itself
+
+Fork `abhi41289/playwright`, last synced April 2026.
+
+- [ ] Sync the fork with upstream before any work
+- [ ] Find an issue that is assigned to you or marked as accepting PRs; comment first. Playwright closes unsolicited or low-quality AI-generated PRs
+- [ ] One branch per issue; never commit to the fork's `main`
+
+---
+
+## Ideas not yet scheduled
+
+Recorded so they aren't lost; need an issue and a decision before work starts.
+
+- `toMatchSchema`-style check that a reply's extracted JSON matches a schema (deterministic, no model)
+- Language check (`toBeInLanguage('hi')`) for multilingual bots
+- Tone/politeness criterion presets (`toSatisfy(criteria.polite)`)
+- Batch judging: several assertions in one judge call to save tokens
+- Judge ensembles: different models vote (builds on S3)
 
 ## Out of scope (for now)
+
 - Visual or screenshot-based AI assertions
 - Self-healing locators or test generation (Playwright's own agents cover this)
+- Hosted dashboards or a SaaS backend
+- Bundling model SDKs (judges stay on `fetch`)
