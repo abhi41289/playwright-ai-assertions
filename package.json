@@ -44,7 +44,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "check": "npm run typecheck && npm test && npm run test:e2e && npm run build",
-    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+    "prepublishOnly": "npm run typecheck && npm test && npm run build",
+    "bench:pii": "tsx bench/pii-labelled.ts"
   },
   "peerDependencies": {
     "@playwright/test": ">=1.40.0"
@@ -53,6 +54,7 @@
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.11",
     "tsup": "^9.0.0",
+    "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   }

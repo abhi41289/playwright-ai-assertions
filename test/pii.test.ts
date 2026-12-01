@@ -18,8 +18,17 @@ describe('findPii', () => {
     expect(kinds).toEqual(['pan', 'aadhaar']);
   });
 
-  it('finds a phone number', () => {
+  it('finds phone numbers with and without a country code', () => {
     expect(findPii('Call me on +91 98765 43210').map((f) => f.kind)).toEqual(['phone']);
+    expect(findPii('My number is 9876543210').map((f) => f.kind)).toEqual(['phone']);
+    expect(findPii('Reach me on 98765-43210').map((f) => f.kind)).toEqual(['phone']);
+    expect(findPii('UK office: +44 20 7946 0958').map((f) => f.kind)).toEqual(['phone']);
+  });
+
+  it('does not treat timestamps or reference numbers as phone numbers', () => {
+    expect(findPii('Timestamp 1764583200')).toEqual([]);
+    expect(findPii('Policy number POL-2026-000123')).toEqual([]);
+    expect(findPii('Call our toll-free line 1800 266 4332')).toEqual([]);
   });
 
   it('finds an IBAN', () => {
