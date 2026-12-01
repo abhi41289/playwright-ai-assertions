@@ -34,10 +34,10 @@ Owner: Abhishek Raj P (GitHub `abhi41289`). It's his flagship portfolio project 
 
 ## Status and next steps
 Live status is in **PROGRESS.md**; the prioritised task list with acceptance criteria is in **ROADMAP.md** (task IDs R1–R9, S1–S8, C1–C4, L1–L4).
-Update PROGRESS.md in every PR that changes a task's status. Snapshot on 1 Dec 2026:
-- v0.1 code merged to `main` (PR #29). CI works again (repo is public). PR #30 (PII phone fix) open and green.
-- Not yet verified against a real Ollama model (R5). Not yet on npm (R7).
-- Do R2 (prompt version in cache key) and R3 (package `exports` types) before the first publish.
+Update PROGRESS.md in every PR that changes a task's status. Snapshot on 2 Dec 2026:
+- v0.1 core + PII fix + judge-benchmark harness are on `main`. Repo is public; CI works. Not yet on npm (R7).
+- v0.2 core also on `main` (retries / soft / samples / refuse+injection), but S1–S5 acceptance criteria are only partly done; S4 cost reporter still open.
+- Before first publish: R2 (prompt version in cache key), R3 (`exports` types), and a documented live Ollama run for R5.
 
 ## Contributing to Playwright itself (separate track)
 Fork: `abhi41289/playwright` (last synced April 2026, so sync it first). Playwright needs an issue that's assigned or approved

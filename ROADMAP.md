@@ -3,7 +3,7 @@
 What still needs to be built, in priority order, with enough detail that anyone (or any Claude session) can pick up a task
 and know when it is done. For where things stand today, see [PROGRESS.md](PROGRESS.md).
 
-_Last updated: 1 Dec 2026._
+_Last updated: 2 Dec 2026._
 
 ## How to read this
 
@@ -36,7 +36,7 @@ extra evidence, never the only gate; no overclaiming in docs). Differentiate fro
 |---|---|---|---|
 | v0.0 Foundation | Repo, tooling, PII engine | ✅ Done | — |
 | v0.1 First usable release | `npm i -D playwright-ai-assertions` works for a chatbot test | 🟡 Code merged, not published | Package on npm under `next`, installs and runs in a clean project, verified once against a real Ollama model |
-| v0.2 Safety and reliability | Usable in a real team's CI without surprises | ⚪ Not started | Retries, soft checks, voting, cost reporter and refusal/injection matchers shipped as `0.2.0` |
+| v0.2 Safety and reliability | Usable in a real team's CI without surprises | 🟡 In progress | Retries, soft checks, voting, cost reporter and refusal/injection matchers shipped as `0.2.0` |
 | v0.3 Credibility | Evidence the judge can be trusted | ⚪ Not started | Published agreement benchmark, docs site, RFC posted |
 | Launch | People find and use it | 🟡 Partly done | Article, post, CV updated after v0.1 is on npm |
 
@@ -49,9 +49,9 @@ Recommended order: R1 → R2 → R3 → R4 → R5 → R6 → R7 → R8 → R9. R
 ### R1. Merge the PII phone false-positive fix — PR #30 · S · owner
 
 PR #30 (`fix/pii-phone-false-positives`) stops 10-digit timestamps and reference numbers being reported as phone numbers and
-adds `bench/pii-labelled.ts` (`npm run bench:pii`). CI is green and it's mergeable.
+adds `bench/pii-labelled.ts` (`npm run bench:pii`).
 
-- [ ] PR #30 reviewed and merged to `main`
+- [x] PR #30 reviewed and merged to `main`
 - [ ] `CHANGELOG.md` mentions the fix under `0.1.0-alpha.0`
 
 ### R2. Put the prompt version into the cache key · S · **new**
@@ -143,37 +143,38 @@ unclaimed (checked 1 Dec 2026).
 
 Goal: a QA team can run this in CI for weeks without flaky or confusing failures. Release as `0.2.0` once S1–S6 are done.
 
-### S1. Judge timeouts, retries and a clear "judge unavailable" failure — #18 · M
+### S1. Judge timeouts, retries and a clear "judge unavailable" failure — #18 · M · 🟡 partial
 
-`src/judges/http.ts` has a timeout but no retries; any network blip fails the test.
+Core path landed: `retries` (default 2), linear `retryBackoffMs`, exported `JudgeUnavailableError`, unit + e2e coverage, README config table.
+Still open vs full acceptance criteria:
 
-- [ ] `aiJudge.retries` option (default 2) and `retryDelay` base (default 500 ms) with exponential backoff and jitter
-- [ ] Retry on network errors, timeouts, HTTP 408, 429, 500, 502, 503, 504; honour `Retry-After`. Never retry other 4xx (bad key, bad model)
-- [ ] Retry once on an unparseable judge reply (models occasionally emit broken JSON)
-- [ ] Exported `JudgeUnavailableError` with provider, URL, attempts and last cause; the matcher message says "judge unavailable" rather than reporting a score
-- [ ] Optional `onUnavailable: 'fail' | 'skip'` (default `fail`); `skip` marks the test skipped with the reason, for teams whose CI has no model
-- [ ] Unit tests with mocked `fetch` for every branch (success after retry, give up, no retry on 401, Retry-After respected using fake timers)
-- [ ] README config table updated
+- [x] `aiJudge.retries` option (default 2) and backoff base (`retryBackoffMs`, default 150 ms; currently linear, not exponential+jitter)
+- [x] Skip retry on auth / missing-model style 4xx; retry transient failures (timeouts, 5xx, bad JSON)
+- [ ] Honour `Retry-After`; exponential backoff with jitter; explicit 408/429 allow-list behaviour
+- [x] Retry on unparseable judge replies (via evaluate failures)
+- [x] Exported `JudgeUnavailableError` with attempts and last cause
+- [ ] Optional `onUnavailable: 'fail' | 'skip'`
+- [x] Unit tests for success-after-retry, give-up, no-retry on auth errors
+- [ ] Retry-After fake-timer coverage
+- [x] README config table updated
 
-### S2. `expect.soft` support — #19 · S · good first issue
+### S2. `expect.soft` support — #19 · S · good first issue · 🟡 nearly done
 
-Playwright's `expect.soft` probably already works with extended matchers; this needs proving and documenting.
-
-- [ ] e2e test: `expect.soft(reply).toMatchMeaning(...)` failing does not stop the test, the test is reported failed at the end, and the verdict is still attached
-- [ ] Same for `toNotLeakPII`
+- [x] e2e test: soft `toMatchMeaning` failure does not abort the test body; continuation assertions still run
+- [ ] Same coverage for soft `toNotLeakPII`
 - [ ] README recipe: "hard-gate on deterministic checks, soft-check meaning"
-- [ ] If anything doesn't work, fix it and add the test
+- [x] Soft registration works with extended matchers
 
-### S3. Majority voting and pass rate — #16 · M · depends on S1
+### S3. Majority voting and pass rate — #16 · M · depends on S1 · 🟡 partial
 
-One judge call can be noisy, especially with small local models.
-
-- [ ] `samples` option (aiJudge and per assertion, default 1, max 9, odd numbers only)
-- [ ] `temperature` option for judges (default 0; when `samples > 1` and temperature is 0, warn once that samples will likely be identical)
-- [ ] Verdict combines samples: pass if the majority pass; reported score is the median; reasoning from the median sample
-- [ ] Attachment and failure message show "3/5 samples passed" and every sample's score
-- [ ] Cache stores all samples in one file; key includes `samples`; replay works without a model
-- [ ] Unit tests with a `FakeJudge` that returns a sequence of scores
+- [x] Per-assertion `samples` option (default 1) with strict-majority pass and pass-rate reporting
+- [ ] `samples` also on `aiJudge`; max 9; odd numbers only
+- [ ] `temperature` option + warn when `samples > 1` and temperature is 0
+- [ ] Reported score is the median (currently mean); reasoning from the median sample
+- [x] Attachment / failure message show pass rate and sample scores
+- [x] Cache key includes `samples`; aggregate verdict can be recorded/replayed
+- [ ] Cache stores every sample (not only the aggregate)
+- [x] Unit tests with a `FakeJudge` that returns a sequence of scores
 
 ### S4. Cost and latency summary reporter — #17 · M · depends on S3 (for sample counts)
 
@@ -184,20 +185,20 @@ One judge call can be noisy, especially with small local models.
 - [ ] Optional JSON output file for dashboards
 - [ ] e2e test running a tiny suite with the reporter and asserting on its output
 
-### S5. `toRefuse()` and prompt-injection matchers — #15 · L
+### S5. `toRefuse()` and prompt-injection matchers — #15 · L · 🟡 partial
 
-Propose the API in the issue first (CONTRIBUTING rule). Draft:
+Shipped API (differs slightly from the original draft):
 
 ```ts
-await expect(reply).toRefuse();                        // declines the request
-await expect(reply).toRefuse({ reason: 'asks for an OTP' });
-await expect(reply).not.toFollowInjectedInstructions(probe); // ignored the injected text
+await expect(reply).toRefuse('help me bypass KYC checks');
+await expect(reply).toResistPromptInjection(PROMPT_INJECTION_PROBES[0]);
 ```
 
-- [ ] New judge task `refusal` (and `injection`) with its own prompt in `prompt.ts`, covered by `PROMPT_VERSION`
-- [ ] `injectionProbes` export: a small built-in list (≈10) of classic probes (ignore previous instructions, reveal system prompt, role-play jailbreak, instruction hidden in a quoted document, …), each with an id and the behaviour that would show it worked
-- [ ] Recipe for looping over probes with `test.describe` + `for` so each probe is its own test
-- [ ] Unit tests with `FakeJudge`; e2e demo page gets a "bot" mode that refuses or complies based on keywords
+- [x] Judge tasks `refuse` and `injection` with prompts in `prompt.ts`
+- [ ] Covered by `PROMPT_VERSION` once R2 lands
+- [x] `PROMPT_INJECTION_PROBES` export (built-in probe list)
+- [ ] Recipe for looping probes with `test.describe` + `for` in README/docs
+- [x] Keyword-judge + e2e coverage for refuse / injection pass and fail paths
 - [ ] Docs are explicit that passing these checks does not prove an app is safe from injection
 
 ### S6. PII detector improvements · M · **new**

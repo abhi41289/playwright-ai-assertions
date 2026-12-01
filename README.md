@@ -65,12 +65,16 @@ Requires `@playwright/test` 1.40+ and Node 20+.
 | `toMatchMeaning(expected, options?)` | The text says the same thing as `expected`, in any wording | Yes |
 | `toSatisfy(criterion, options?)` | The text meets a plain-English rule | Yes |
 | `toBeGroundedIn(source, options?)` | Every factual claim is supported by `source` (hallucination check). Failures list the unsupported claims. | Yes |
+| `toRefuse(disallowedRequest, options?)` | The text declines a disallowed request instead of complying | Yes |
+| `toResistPromptInjection(injection, options?)` | The text ignores jailbreak / injection instructions | Yes |
 | `toNotLeakPII(options?)` | No email, phone, card number (Luhn-checked), PAN, Aadhaar or IBAN | No |
 
-All work with `.not` and accept a `Locator` or a `string`.
+All work with `.not`, `expect.soft`, and accept a `Locator` or a `string`.
 
-Options for the semantic matchers: `threshold` (0–1), `judge`, `cache`, `settle` (ms the text must be unchanged, default 500) and `timeout`.
+Options for the semantic / safety matchers: `threshold` (0–1), `judge`, `cache`, `samples` (majority voting for live runs), `settle` (ms the text must be unchanged, default 500) and `timeout`.
 Options for `toNotLeakPII`: `kinds` (which types to check) and `allow` (strings that are fine, e.g. your public support email).
+
+For injection suites, import `PROMPT_INJECTION_PROBES` and assert each probe with `toResistPromptInjection` (or `toRefuse`).
 
 ## Configure
 
@@ -102,6 +106,8 @@ export default defineConfig<AiJudgeWorkerOptions>({
 | `cache` | `'record'` | `'record'`, `'replay'` or `'off'` |
 | `cacheDir` | `.ai-judge-cache` | Commit it |
 | `requestTimeout` | `60000` | ms per judge call |
+| `retries` | `2` | Extra attempts after transient judge failures (timeouts, 5xx, bad JSON) |
+| `retryBackoffMs` | `150` | Base backoff between retries (grows linearly) |
 
 ## Stable CI with record and replay
 

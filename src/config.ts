@@ -1,14 +1,22 @@
 import { AnthropicJudge } from './judges/anthropic.js';
 import { OllamaJudge } from './judges/ollama.js';
 import { OpenAICompatibleJudge } from './judges/openai.js';
+import { withRetries } from './judges/retry.js';
 import type { AiJudgeOptions, CacheMode, Judge } from './types.js';
 
 export const DEFAULT_THRESHOLD = 0.7;
 export const DEFAULT_CACHE_DIR = '.ai-judge-cache';
+export const DEFAULT_RETRIES = 2;
 
 /** Build a judge from options. A custom `judge` wins over `provider`. */
 export function createJudge(options: AiJudgeOptions = {}): Judge {
-  if (options.judge) return options.judge;
+  const base = options.judge ?? buildProviderJudge(options);
+  const retries = options.retries ?? DEFAULT_RETRIES;
+  if (retries === 0) return base;
+  return withRetries(base, retries, options.retryBackoffMs ?? 150);
+}
+
+function buildProviderJudge(options: AiJudgeOptions): Judge {
   const common = {
     ...(options.model !== undefined && { model: options.model }),
     ...(options.baseUrl !== undefined && { baseUrl: options.baseUrl }),

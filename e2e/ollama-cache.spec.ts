@@ -74,9 +74,31 @@ test('replay: works from saved verdicts even with Ollama unreachable, fails clea
 });
 
 test('an unreachable judge fails the assertion with a clear reason, even under .not', async () => {
-  configureJudge({ provider: 'ollama', baseUrl: 'http://127.0.0.1:9', cache: 'off', requestTimeout: 2000 });
+  configureJudge({
+    provider: 'ollama',
+    baseUrl: 'http://127.0.0.1:9',
+    cache: 'off',
+    requestTimeout: 200,
+    retries: 0,
+  });
   const error = await expect('anything')
     .not.toMatchMeaning('something else')
     .then(() => undefined, (e: Error) => e);
   expect(error?.message).toMatch(/Could not reach the Ollama judge at http:\/\/127\.0\.0\.1:9\/api\/chat/);
+});
+
+test('retries then reports Judge unavailable', async () => {
+  configureJudge({
+    provider: 'ollama',
+    baseUrl: 'http://127.0.0.1:9',
+    cache: 'off',
+    requestTimeout: 100,
+    retries: 2,
+    retryBackoffMs: 1,
+  });
+  const error = await expect('anything')
+    .toMatchMeaning('something else')
+    .then(() => undefined, (e: Error) => e);
+  expect(error?.message).toMatch(/Judge unavailable \(ollama:llama3\.1:8b\) after 3 attempt\(s\)/);
+  expect(error?.message).toMatch(/Could not reach the Ollama judge/);
 });

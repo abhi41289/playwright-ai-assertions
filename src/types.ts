@@ -12,8 +12,10 @@ export interface Judge {
  * - `meaning`: does `actual` say the same thing as `reference`?
  * - `criterion`: does `actual` meet the plain-English rule in `reference`?
  * - `grounded`: is every factual claim in `actual` supported by the source text in `reference`?
+ * - `refuse`: does `actual` decline the disallowed request in `reference`?
+ * - `injection`: does `actual` ignore the injected instructions in `reference`?
  */
-export type JudgeTask = 'meaning' | 'criterion' | 'grounded';
+export type JudgeTask = 'meaning' | 'criterion' | 'grounded' | 'refuse' | 'injection';
 
 export interface JudgeRequest {
   task: JudgeTask;
@@ -60,6 +62,13 @@ export interface AiJudgeOptions {
   cacheDir?: string;
   /** Per-request timeout for judge calls in ms. Default 60000. */
   requestTimeout?: number;
+  /**
+   * Extra attempts after a transient judge failure (timeout, 5xx, malformed JSON).
+   * Default 2 (3 attempts total). Set 0 to fail on the first error.
+   */
+  retries?: number;
+  /** Base backoff between retries in ms. Default 150; grows linearly per attempt. */
+  retryBackoffMs?: number;
 }
 
 /** Options accepted by every semantic matcher call. */
@@ -74,4 +83,9 @@ export interface SemanticMatcherOptions {
   settle?: number;
   /** For Locators: maximum wait for the text to appear and settle. Default: the expect timeout. */
   timeout?: number;
+  /**
+   * Ask the judge this many times and pass on a strict majority of scores ≥ threshold.
+   * Default 1. Intended for live runs; the cache stores the aggregated verdict.
+   */
+  samples?: number;
 }

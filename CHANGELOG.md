@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `toRefuse(disallowedRequest)` and `toResistPromptInjection(injection)` safety matchers
+- Built-in `PROMPT_INJECTION_PROBES` list for injection resistance suites
+- Majority voting via `samples: N` with pass-rate reporting (live runs; aggregate cached)
+- Judge retries (`retries`, `retryBackoffMs`) and `JudgeUnavailableError` after exhaustion
+- Documented / tested `expect.soft` support for semantic matchers
+
 ## 0.1.0-alpha.0 (unreleased)
 
 First working version.
@@ -11,3 +20,4 @@ First working version.
 - `aiJudge` worker option for `playwright.config.ts`, plus `aiMatchers` and `configureJudge` for custom setups
 - Verdict, score, reasoning and token usage attached to the HTML report
 - PII detection for email, phone, Luhn-checked card numbers, PAN, Aadhaar and IBAN, always masked
+- PII phone detector no longer treats timestamps / reference numbers as phone numbers (PR #30)

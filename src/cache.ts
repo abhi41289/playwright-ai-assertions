@@ -10,10 +10,22 @@ export interface CachedVerdict {
   key: string;
 }
 
-/** Stable key: same text, reference, task and judge model → same verdict file. */
-export function cacheKey(judgeId: string, request: JudgeRequest): string {
-  const payload = JSON.stringify({ v: 1, judge: judgeId, task: request.task, actual: request.actual, reference: request.reference });
+/** Stable key: same text, reference, task, judge model (and optional extras) → same verdict file. */
+export function cacheKey(judgeId: string, request: JudgeRequest, extras: Record<string, unknown> = {}): string {
+  const payload = JSON.stringify({
+    v: 1,
+    judge: judgeId,
+    task: request.task,
+    actual: request.actual,
+    reference: request.reference,
+    ...extras,
+  });
   return createHash('sha256').update(payload).digest('hex').slice(0, 32);
+}
+
+export interface JudgeWithCacheOptions {
+  /** Extra fields folded into the cache key (e.g. `{ samples: 3 }`). */
+  extras?: Record<string, unknown>;
 }
 
 /**
@@ -25,8 +37,10 @@ export async function judgeWithCache(
   request: JudgeRequest,
   mode: CacheMode,
   dir: string,
+  options: JudgeWithCacheOptions = {},
 ): Promise<CachedVerdict> {
-  const key = cacheKey(judge.id, request);
+  const extras = options.extras ?? {};
+  const key = cacheKey(judge.id, request, extras);
   const file = join(dir, `${key}.json`);
 
   if (mode !== 'off') {
@@ -44,7 +58,14 @@ export async function judgeWithCache(
 
   if (mode === 'record') {
     await mkdir(dir, { recursive: true });
-    const record = { judge: judge.id, task: request.task, actual: request.actual, reference: request.reference, verdict };
+    const record = {
+      judge: judge.id,
+      task: request.task,
+      actual: request.actual,
+      reference: request.reference,
+      ...extras,
+      verdict,
+    };
     const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
     await writeFile(tmp, `${JSON.stringify(record, null, 2)}\n`, 'utf8');
     await rename(tmp, file);

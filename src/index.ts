@@ -11,10 +11,13 @@ export { OpenAICompatibleJudge } from './judges/openai.js';
 export type { OpenAICompatibleJudgeOptions } from './judges/openai.js';
 export { AnthropicJudge } from './judges/anthropic.js';
 export type { AnthropicJudgeOptions } from './judges/anthropic.js';
+export { JudgeUnavailableError, withRetries, isRetryableJudgeError } from './judges/retry.js';
 
 export { findPii, luhnValid, mask } from './matchers/pii.js';
 export type { PiiFinding, PiiKind, PiiOptions } from './matchers/pii.js';
 export type { PiiMatcherOptions } from './matchers/pii-matcher.js';
+export { PROMPT_INJECTION_PROBES } from './matchers/probes.js';
+export type { PromptInjectionProbe } from './matchers/probes.js';
 export type { TextSubject } from './matchers/semantic.js';
 
 export type {

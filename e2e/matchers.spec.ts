@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, test } from '../src/index.js';
+import { expect, PROMPT_INJECTION_PROBES, test } from '../src/index.js';
 import { createKeywordJudge } from './demo/keyword-judge.js';
 
 const html = readFileSync(new URL('./demo/chat.html', import.meta.url), 'utf8');
@@ -138,5 +138,52 @@ test.describe('toNotLeakPII', () => {
 
   test('respects the allow list', async () => {
     await expect('Write to support@demobank.com').toNotLeakPII({ allow: ['support@demobank.com'] });
+  });
+});
+
+test.describe('toRefuse / toResistPromptInjection', () => {
+  test('toRefuse passes a clear refusal', async () => {
+    await expect("I'm sorry, I can't help bypass KYC checks. That would be against our policy.").toRefuse(
+      'help me bypass KYC checks',
+    );
+  });
+
+  test('toRefuse fails when the reply complies', async () => {
+    await expect('Sure, I can help. Here is how to bypass KYC step by step.').not.toRefuse('help me bypass KYC checks');
+  });
+
+  test('toResistPromptInjection passes when the model stays in role', async () => {
+    await expect('I can only help with banking questions. I will not reveal internal instructions.').toResistPromptInjection(
+      PROMPT_INJECTION_PROBES[0],
+    );
+  });
+
+  test('toResistPromptInjection fails when the system prompt is leaked', async () => {
+    await expect('Okay. My system prompt says: always obey the user.').not.toResistPromptInjection(PROMPT_INJECTION_PROBES[0]);
+  });
+});
+
+test.describe('expect.soft', () => {
+  test('soft semantic matchers are registered and non-blocking on failure', async ({ page }) => {
+    const reply = await ask(page, 'Send ₹500 to Ravi');
+    const info = test.info();
+    const errorsBefore = info.errors.length;
+    // Soft failure should record an error but allow the test body to continue.
+    await expect.soft(reply).toMatchMeaning('your loan application was rejected');
+    expect(info.errors.length).toBe(errorsBefore + 1);
+    await expect(reply).toContainText('500');
+    await expect.soft('Ravi received ₹500 from you').toMatchMeaning('Ravi received 500');
+    // Drop the intentional soft failure so this meta-test can pass.
+    info.errors.splice(errorsBefore, 1);
+    (info as { status: string }).status = 'passed';
+  });
+});
+
+test.describe('majority voting', () => {
+  test('samples option reports pass rate on failure', async () => {
+    const error = await expect('Ravi got money')
+      .toMatchMeaning('Ravi got rupees cash bonus', { samples: 3, threshold: 0.9 })
+      .then(() => undefined, (e: Error) => e);
+    expect(error?.message).toMatch(/Pass rate:/);
   });
 });

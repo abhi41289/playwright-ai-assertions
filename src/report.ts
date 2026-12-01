@@ -13,6 +13,10 @@ export interface AssertionRecord {
   reference?: string;
   verdict?: JudgeVerdict;
   findings?: unknown;
+  /** Present when `samples` > 1 (majority voting). */
+  samples?: number;
+  passRate?: number;
+  scores?: number[];
 }
 
 /**

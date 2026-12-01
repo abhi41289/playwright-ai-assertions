@@ -31,5 +31,5 @@ export const test = base.extend<object, AiJudgeWorkerOptions & { _aiJudgeSetup: 
   ],
 });
 
-/** Playwright `expect` with toMatchMeaning, toSatisfy, toBeGroundedIn and toNotLeakPII. */
+/** Playwright `expect` with semantic, safety and PII matchers (works with `expect.soft` too). */
 export const expect = baseExpect.extend(aiMatchers);

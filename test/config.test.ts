@@ -14,7 +14,13 @@ describe('createJudge', () => {
 
   it('prefers a custom judge', () => {
     const fake = new FakeJudge();
-    expect(createJudge({ provider: 'anthropic', judge: fake })).toBe(fake);
+    expect(createJudge({ provider: 'anthropic', judge: fake, retries: 0 })).toBe(fake);
+  });
+
+  it('wraps providers with retries by default', async () => {
+    const wrapped = createJudge({ retries: 2 });
+    expect(wrapped.id).toBe('ollama:llama3.1:8b');
+    expect(createJudge({ retries: 0 })).not.toBe(wrapped);
   });
 
   it('rejects unknown providers', () => {

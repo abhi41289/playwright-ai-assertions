@@ -3,32 +3,29 @@
 Where the project stands right now. For what comes next and the acceptance criteria for each task, see [ROADMAP.md](ROADMAP.md).
 Update this file in every PR that changes the status of a roadmap task.
 
-_Last updated: 1 Dec 2026._
+_Last updated: 2 Dec 2026._
 
 ## At a glance
 
 | | |
 |---|---|
 | **Current version** | `0.1.0-alpha.0` in `package.json`, **not published** to npm (name still unclaimed) |
-| **Branch state** | v0.1 core merged to `main` (PR #29, 1 Dec 2026). PR #30 (PII fix) open, CI green |
-| **Tests** | 35 unit (Vitest) + 20 e2e (Playwright), all passing on `main` |
-| **CI** | Working: last `main` run green on 30 Nov 2026 (Node 22 and 24 + e2e job), PR #30 green on 1 Dec |
-| **Repo** | Public, 12 topics set, not yet pinned on the profile |
-| **Real-model check** | Not done yet. Only `FakeJudge`, a keyword judge and a mock Ollama server have been used |
-| **Next milestone** | v0.1 publish: R1–R7 in the roadmap |
+| **Branch state** | `main` includes v0.1 (PR #29), PII fix (PR #30), detailed roadmap (PR #31), judge benchmark harness (PR #32), plus v0.2 safety/reliability core (retries, soft, samples, refuse/injection) |
+| **Tests** | Unit + e2e suites green locally after v0.2 work (44 unit / 27 e2e at last check on the feature branch) |
+| **CI** | Green on recent `main` merges |
+| **Repo** | Public, topics set, not yet pinned on the profile |
+| **Real-model check** | Harness exists (`npm run bench:judge`); still needs a documented run against a live Ollama model (R5) |
+| **Next milestone** | Finish v0.1 publish blockers (R2–R7), then close remaining v0.2 acceptance gaps (S1–S5 leftovers + S4 reporter) |
 
 ## Milestone progress
 
 | Milestone | Tasks done | Open | Notes |
 |---|---|---|---|
 | v0.0 Foundation | 4 / 4 | 0 | Done |
-| v0.1 First usable release | 11 / 20 | 9 | All features merged; remaining work is pre-publish fixes (R1–R6), the publish itself (R7), GIF (R8) and docs (R9) |
-| v0.2 Safety and reliability | 0 / 8 | 8 | 5 have issues (#15–#19); 3 are new (S6–S8) |
+| v0.1 First usable release | ~12 / 20 | ~8 | R1 merged; R5 harness landed; publish still blocked on R2/R3/R7 etc. |
+| v0.2 Safety and reliability | ~4 / 8 partial | remaining | S1/S2/S3/S5 core shipped; full acceptance criteria still open; S4 not started |
 | v0.3 Credibility | 0 / 4 | 4 | #20–#23 |
-| Launch | 0 / 4 (1 partly done) | 4 | Repo public and topics added; profile pin, article, post and CV wording remain |
-
-GitHub milestones (1 Dec 2026): v0.1 has 12 closed / 2 open issues (#13, #14); v0.2 has 5 open; v0.3 has 4 open.
-Visibility issues #24–#28 have no milestone.
+| Launch | 0 / 4 (1 partly done) | 4 | Repo public + topics; pin/article/post/CV remain |
 
 ## What's built
 
@@ -36,69 +33,61 @@ Visibility issues #24–#28 have no milestone.
 
 | Matcher | Status | Works on | Tests | Notes |
 |---|---|---|---|---|
-| `toMatchMeaning(expected, opts?)` | ✅ Merged | string, Locator, `.not` | unit + e2e | Failure shows score, threshold, judge id, reasoning |
-| `toSatisfy(criterion, opts?)` | ✅ Merged | string, Locator, `.not` | unit + e2e | |
-| `toBeGroundedIn(source, opts?)` | ✅ Merged | string, Locator, `.not` | unit + e2e | Lists unsupported claims on failure |
-| `toNotLeakPII(opts?)` | ✅ Merged | string, Locator, `.not` | unit + e2e | No model. Email, phone, Luhn-checked card, PAN, Aadhaar, IBAN; always masked; `kinds` and `allow` options |
-| `toRefuse()` / injection checks | ⚪ Planned | | | Roadmap S5, #15 |
+| `toMatchMeaning(expected, opts?)` | ✅ Merged | string, Locator, `.not`, soft | unit + e2e | Supports `samples` |
+| `toSatisfy(criterion, opts?)` | ✅ Merged | string, Locator, `.not`, soft | unit + e2e | |
+| `toBeGroundedIn(source, opts?)` | ✅ Merged | string, Locator, `.not`, soft | unit + e2e | Lists unsupported claims on failure |
+| `toNotLeakPII(opts?)` | ✅ Merged | string, Locator, `.not` | unit + e2e | Phone false-positive fix from PR #30 |
+| `toRefuse(disallowedRequest)` | 🟡 Merged (S5 partial) | string, Locator, `.not` | e2e + keyword judge | Task `refuse` |
+| `toResistPromptInjection(injection)` | 🟡 Merged (S5 partial) | string, Locator, `.not` | e2e + keyword judge | Uses `PROMPT_INJECTION_PROBES` |
 
 ### Judges (`src/judges/`)
 
 | Judge | Status | Default model | Notes |
 |---|---|---|---|
-| `OllamaJudge` | ✅ Merged, mock-tested | `llama3.1:8b` | `/api/chat`, `format: 'json'`, temperature 0, `OLLAMA_HOST` honoured. Never run against a real Ollama (R5) |
-| `OpenAICompatibleJudge` | ✅ Merged, mock-tested | `gpt-4o-mini` | `baseUrl` for Azure, LM Studio, vLLM, OpenRouter |
-| `AnthropicJudge` | ✅ Merged, mock-tested | `claude-haiku-5-5` | Messages API over `fetch`, no SDK |
-| `FakeJudge` | ✅ Merged | — | For users' own tests and ours |
-| Shared prompt (`prompt.ts`) | ✅ Merged | — | Tolerant `parseVerdict` (code fences, 0–10 / 0–100 scales). Not yet tuned on real models |
-| HTTP layer (`http.ts`) | 🟡 Partial | — | Timeout and readable errors. No retries yet (S1) |
+| `OllamaJudge` | ✅ Merged, mock-tested | `llama3.1:8b` | Still needs documented live R5 run |
+| `OpenAICompatibleJudge` | ✅ Merged, mock-tested | `gpt-4o-mini` | |
+| `AnthropicJudge` | ✅ Merged, mock-tested | `claude-haiku-5-5` | |
+| `FakeJudge` | ✅ Merged | — | |
+| Shared prompt (`prompt.ts`) | ✅ Merged | — | Includes `refuse` / `injection` tasks |
+| Retries (`retry.ts`) | 🟡 Partial (S1) | — | Default 2 retries → `JudgeUnavailableError`. Missing: exponential+jitter, Retry-After, `onUnavailable: 'skip'` |
 
 ### Infrastructure
 
 | Piece | Status | Notes |
 |---|---|---|
-| `test`/`expect` with worker-scoped `aiJudge` option (`fixture.ts`) | ✅ | Also `aiMatchers` + `configureJudge` for custom setups |
-| Locator text settling (`text.ts`) | ✅ | Waits until text is non-empty and unchanged for `settle` ms (default 500) |
-| Verdict cache (`cache.ts`) | ✅ | `record` / `replay` / `off`, one file per verdict, atomic writes. Key does **not** include the prompt version yet (R2) |
-| HTML report attachments (`report.ts`) | ✅ | JSON per assertion: score, threshold, reasoning, tokens, cache hit |
-| Build (tsup, ESM + CJS + d.ts/d.cts) | ✅ | `exports` lacks `types` conditions (R3) |
-| CI (`ci.yml`) | ✅ | Node 22/24 typecheck + unit + build, plus a Chromium e2e job |
-| Release (`release.yml`) | 🟡 Ready, unused | Publishes with provenance on a GitHub release; needs `NPM_TOKEN` or trusted publishing (R7) |
-| Demo chat page + keyword judge (`e2e/demo/`) | ✅ | Includes a streamed reply |
-| PII benchmark (`bench/pii-labelled.ts`) | 🟡 In PR #30 | 40 cases; precision 0.905 → 1.000, recall 0.950 (one UPI miss) |
-
-## Open pull requests
-
-| PR | What | State | Next step |
-|---|---|---|---|
-| #30 | `fix(pii)`: stop flagging timestamps and reference numbers as phone numbers; adds PII benchmark | CI green, mergeable | Owner review and merge (R1) |
+| `test`/`expect` with worker-scoped `aiJudge` | ✅ | Soft assertions covered for semantic matchers |
+| Locator text settling | ✅ | |
+| Verdict cache | ✅ | `samples` folded into key for majority aggregates; prompt version still missing (R2) |
+| HTML report attachments | ✅ | Can include `samples` / `passRate` / `scores` |
+| Majority voting (`samples`) | 🟡 Partial (S3) | Strict majority + pass-rate; mean score (not median yet) |
+| Build / CI / release workflow | ✅ / ✅ / 🟡 | Release unused until npm token + tag |
+| Judge benchmark harness | 🟡 | `npm run bench:judge` from PR #32; live results still needed for R5 |
+| PII benchmark | ✅ | `npm run bench:pii` from PR #30 |
 
 ## Blockers and decisions waiting on the owner
 
-1. **Publish credentials.** Add the `NPM_TOKEN` secret or set up npm trusted publishing, then create the `v0.1.0-alpha.0` pre-release (R7).
-2. **Merge PR #30** (R1).
-3. **Node support.** Drop Node 20 (end of life April 2026) or test it in CI (R4). Recommendation: require Node 22+.
-4. **Pin the repo** on the GitHub profile, then close #24.
-5. **Housekeeping:** #13 mentions changesets, which weren't used; #25 asks for a `0.0.1` name-reservation publish that the real `0.1.0-alpha.0` publish replaces. Close both after R7.
+1. **Publish credentials.** Add `NPM_TOKEN` or npm trusted publishing, then cut `v0.1.0-alpha.0` (R7).
+2. **Pin the repo** on the GitHub profile, then close #24.
+3. **Node support.** Drop Node 20 or test it in CI (R4). Recommendation: require Node 22+.
+4. **Housekeeping:** close #13/#25 after the real publish; keep #15–#19 open until remaining S1–S5 acceptance boxes are done (or close with notes if partial ship is accepted).
 
 ## Known gaps and risks
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Judge quality on small local models is unmeasured | Users may get wrong verdicts with the default model | R5 now, C1 benchmark later; README stays honest |
-| Prompt changes don't invalidate saved verdicts | Replay keeps passing on verdicts the current prompt wouldn't give | R2, before first publish |
-| No retries | A network blip or a cold-loading Ollama model fails a test | S1 |
-| CJS type resolution | TypeScript CJS users may see type errors | R3 |
-| Prompt injection inside the text under test | A malicious reply could sway the judge | Prompt tells the judge to ignore instructions; README says this reduces but doesn't remove the risk; S5 adds tests |
-| PII detection is pattern-based | Misses names, addresses, UPI IDs | Documented; S6 adds UPI, Verhoeff, custom patterns |
-| Competitors already on npm | Less novelty | Differentiate on local-first, record/replay, Locator settling, honesty (see CLAUDE.md) |
+| Live judge quality still not written up | Users may distrust defaults | Finish R5 notes from `bench:judge` |
+| Prompt changes don't invalidate saved verdicts | Stale replay | R2 |
+| Retry policy incomplete vs roadmap | Occasional avoidable flakes / less polite unavailable handling | Finish S1 leftovers |
+| No cost reporter | Hard to budget live runs | S4 |
+| CJS type resolution | TS CJS users may see type errors | R3 |
 
 ## Log
 
 | Date | What happened |
 |---|---|
-| 1 Dec 2026 | Roadmap rewritten with task IDs and acceptance criteria; this file added. Local check: typecheck, 35 unit, 20 e2e and build all pass |
-| 1 Dec 2026 | PR #30 opened: PII phone false-positive fix and labelled PII benchmark |
-| 1 Dec 2026 | PR #29 merged: v0.1 core (four matchers, three judges, record/replay cache, report attachments, demo page, release workflow). Issues #1–#12 closed |
-| 30 Nov 2026 | CI blocked by the Actions spending limit was unblocked (repo is now public with topics); first green CI run on `main` |
-| 30 Nov 2026 | Initial scaffold, roadmap and PII engine |
+| 2 Dec 2026 | v0.2 core landed on `main`: retries + `JudgeUnavailableError`, `samples` majority voting, `toRefuse` / `toResistPromptInjection` + probes, `expect.soft` coverage; ROADMAP/PROGRESS updated for partial S1–S5 |
+| 1 Dec 2026 | PR #32 merged: real-model judge benchmark harness (`npm run bench:judge`) |
+| 1 Dec 2026 | PR #31 merged: detailed roadmap with acceptance criteria + PROGRESS.md |
+| 1 Dec 2026 | PR #30 merged: PII phone false-positive fix + labelled PII benchmark |
+| 1 Dec 2026 | PR #29 merged: v0.1 core. Issues #1–#12 closed |
+| 30 Nov 2026 | Repo made public; CI unblocked |
