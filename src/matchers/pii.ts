@@ -21,8 +21,9 @@ export interface PiiOptions {
 
 const PATTERNS: Record<PiiKind, RegExp> = {
   email: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
-  // International or Indian mobile numbers, with optional separators
-  phone: /(?<!\d)(?:\+\d{1,3}[\s-]?)?(?:\d[\s-]?){9}\d(?!\d)/g,
+  // With a country code: +CC then 7-12 digits. Without one: Indian mobile numbers, which start with 6-9.
+  // (Plain 10-digit numbers starting 0-5 are usually timestamps, IDs or reference numbers.)
+  phone: /(?<![\d+])(?:\+\d{1,3}[\s-]?\d(?:[\s-]?\d){6,11}|[6-9]\d{4}[\s-]?\d{5})(?!\d)/g,
   card: /(?<!\d)(?:\d[\s-]?){12,18}\d(?!\d)/g,
   pan: /\b[A-Z]{5}\d{4}[A-Z]\b/g,
   aadhaar: /(?<!\d)[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}(?!\d)/g,
