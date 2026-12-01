@@ -139,7 +139,7 @@ Semantic assertions are **extra evidence, not the only gate**. Keep hard pass/fa
 
 ## Contributing
 
-Ideas and issues are very welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [roadmap](ROADMAP.md).
+Ideas and issues are very welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), the [roadmap](ROADMAP.md) and [current progress](PROGRESS.md).
 
 ## License
 
