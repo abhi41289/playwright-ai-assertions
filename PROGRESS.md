@@ -66,20 +66,19 @@ _Last updated: 2 Dec 2026._
 
 ## Blockers and decisions waiting on the owner
 
-1. **Publish credentials.** Add `NPM_TOKEN` or npm trusted publishing, then cut `v0.1.0-alpha.0` (R7).
-2. **Pin the repo** on the GitHub profile, then close #24.
-3. **Node support.** Drop Node 20 or test it in CI (R4). Recommendation: require Node 22+.
-4. **Housekeeping:** close #13/#25 after the real publish; keep #15–#19 open until remaining S1–S5 acceptance boxes are done (or close with notes if partial ship is accepted).
+1. **Review/merge branches:** R2, R3, R4, R6 (compare links in the agent summary).
+2. **Publish credentials.** Add `NPM_TOKEN` or npm trusted publishing, then cut `v0.1.0-alpha.0` (R7).
+3. **Pin the repo** on the GitHub profile, then close #24.
+4. **Housekeeping:** close #13/#25 after the real publish; keep #15–#19 open until remaining S1–S5 acceptance boxes are done.
 
 ## Known gaps and risks
 
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Live judge quality still not written up | Users may distrust defaults | Finish R5 notes from `bench:judge` |
-| Prompt changes don't invalidate saved verdicts | Stale replay | R2 |
+| Prompt changes don't invalidate saved verdicts until R2 merges | Stale replay on main | Merge R2 |
 | Retry policy incomplete vs roadmap | Occasional avoidable flakes / less polite unavailable handling | Finish S1 leftovers |
 | No cost reporter | Hard to budget live runs | S4 |
-| CJS type resolution | TS CJS users may see type errors | R3 |
 
 ## Log
 
