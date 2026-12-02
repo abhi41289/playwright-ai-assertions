@@ -106,7 +106,11 @@ async function runMajority(
 
   if (mode === 'record') {
     await judgeWithCache(
-      { id: judge.id, evaluate: async () => verdict },
+      {
+        id: judge.id,
+        ...(judge.promptVersion !== undefined ? { promptVersion: judge.promptVersion } : {}),
+        evaluate: async () => verdict,
+      },
       request,
       'record',
       dir,

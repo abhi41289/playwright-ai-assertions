@@ -5,6 +5,13 @@
 export interface Judge {
   /** Short identifier shown in reports and used in cache keys, e.g. "ollama:llama3.1:8b". */
   readonly id: string;
+  /**
+   * Optional version of the prompts this judge uses. Built-in judges set this to
+   * `PROMPT_VERSION` from `prompt.ts`. When present it is folded into the verdict
+   * cache key so prompt edits invalidate saved verdicts. Custom judges that omit
+   * it key only on `id`.
+   */
+  readonly promptVersion?: string;
   evaluate(request: JudgeRequest): Promise<JudgeVerdict>;
 }
 

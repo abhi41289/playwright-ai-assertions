@@ -55,37 +55,37 @@ adds `bench/pii-labelled.ts` (`npm run bench:pii`).
 - [x] PR #30 reviewed and merged to `main`
 - [ ] `CHANGELOG.md` mentions the fix under `0.1.0-alpha.0`
 
-### R2. Put the prompt version into the cache key · S · **new**
+### R2. Put the prompt version into the cache key · S · **new** · ✅ done (this PR)
 
 `cacheKey()` in `src/cache.ts` hashes `{ v: 1, judge, task, actual, reference }`. It does **not** include the judge prompt, so
-when R4 tunes `src/judges/prompt.ts`, old saved verdicts keep replaying silently even though the judge would now answer
+when R5 tunes `src/judges/prompt.ts`, old saved verdicts keep replaying silently even though the judge would now answer
 differently. Fix this before the first publish, because changing key format afterwards invalidates every user's cache.
 
-- [ ] Export a `PROMPT_VERSION` (short hash of `SYSTEM_PROMPT` + `TASK_INSTRUCTIONS`, computed at module load) from `prompt.ts`
-- [ ] `cacheKey()` includes it; the saved JSON record also stores `promptVersion` for humans reading the file
-- [ ] Custom `Judge` implementations can expose an optional `promptVersion` (or the key falls back to `judge.id` only), documented in `types.ts`
-- [ ] Unit test: changing the prompt text changes the key; same inputs give the same key across runs
-- [ ] Replay-miss message says the miss may be due to a prompt change and how to re-record
-- [ ] README "Stable CI" section lists the prompt version among the things that trigger a fresh judgement
+- [x] Export a `PROMPT_VERSION` (short hash of `SYSTEM_PROMPT` + `TASK_INSTRUCTIONS`, computed at module load) from `prompt.ts`
+- [x] `cacheKey()` includes it; the saved JSON record also stores `promptVersion` for humans reading the file
+- [x] Custom `Judge` implementations can expose an optional `promptVersion` (or the key falls back to `judge.id` only), documented in `types.ts`
+- [x] Unit test: changing the prompt text changes the key; same inputs give the same key across runs
+- [x] Replay-miss message says the miss may be due to a prompt change and how to re-record
+- [x] README "Stable CI" section lists the prompt version among the things that trigger a fresh judgement
 
-### R3. Fix package `exports` so types resolve for ESM and CJS · S · **new**
+### R3. Fix package `exports` so types resolve for ESM and CJS · S · **new** · ✅ done (this PR)
 
 `package.json` `exports` has `import`/`require` but no `types` conditions. tsup already emits both `dist/index.d.ts` and
 `dist/index.d.cts`, but TypeScript users on `moduleResolution: node16/nodenext` who `require()` the package get the ESM
 declaration file ("masquerading as ESM").
 
-- [ ] `exports["."]` becomes `{ import: { types: "./dist/index.d.ts", default: "./dist/index.js" }, require: { types: "./dist/index.d.cts", default: "./dist/index.cjs" } }`
-- [ ] `"./package.json": "./package.json"` exported too
-- [ ] `npx --yes @arethetypeswrong/cli --pack` reports no problems (run with npx, don't add it as a dependency)
-- [ ] `npx --yes publint` reports no errors
-- [ ] Add both as an `npm run lint:package` script and a step in the CI `check` job
+- [x] `exports["."]` becomes `{ import: { types: "./dist/index.d.ts", default: "./dist/index.js" }, require: { types: "./dist/index.d.cts", default: "./dist/index.cjs" } }`
+- [x] `"./package.json": "./package.json"` exported too
+- [x] `npx --yes @arethetypeswrong/cli --pack` reports no problems (run with npx, don't add it as a dependency)
+- [x] `npx --yes publint` reports no errors
+- [x] Add both as an `npm run lint:package` script and a step in the CI `check` job
 
-### R4. Align supported Node versions · S · **new**
+### R4. Align supported Node versions · S · **new** · ✅ done (this PR)
 
-`engines.node` is `>=20` and tsup targets `node20`, but Node 20 reached end of life in April 2026 and CI only tests 22 and 24.
+`engines.node` was `>=20` and tsup targeted `node20`, but Node 20 reached end of life in April 2026 and CI only tests 22 and 24.
 
-- [ ] Decide: drop 20 (recommended: `engines >=22`, tsup `target: 'node22'`) or add 20 back to the CI matrix
-- [ ] `engines`, `tsup.config.ts`, CI matrix and README "Requires" line all agree
+- [x] Decide: drop 20 (`engines >=22`, tsup `target: 'node22'`)
+- [x] `engines`, `tsup.config.ts`, CI matrix and README "Requires" line all agree
 
 ### R5. Verify against a real Ollama model and tune the prompt · M · **new** (CLAUDE.md "Next up" #2)
 
@@ -103,13 +103,13 @@ biggest unknown before telling people to use it.
 - [ ] Clear error when Ollama returns 404 "model not found": the message tells the user to run `ollama pull <model>`
 - [ ] Honest summary of the results in README ("checked against N cases on model X; your mileage will vary")
 
-### R6. Consumer install smoke test · S · **new**
+### R6. Consumer install smoke test · S · **new** · ✅ done (this PR)
 
 Unit and e2e tests import from `src/`, so a packaging mistake (missing file, wrong export, broken CJS) wouldn't be caught.
 
-- [ ] `examples/basic/` with its own `package.json`, a `playwright.config.ts` using `aiJudge` + `FakeJudge`, and one spec that uses all four matchers
-- [ ] CI job: `npm pack` → install the tarball into `examples/basic` → run its Playwright test, for both an ESM and a CJS config
-- [ ] The example doubles as the README's "copy this" starter
+- [x] `examples/basic/` with its own `package.json`, a `playwright.config.ts` using `aiJudge` + `FakeJudge`, and one spec that uses all four matchers
+- [x] CI job: `npm pack` → install the tarball into `examples/basic` → run its Playwright test, for both an ESM and a CJS config
+- [x] The example doubles as the README's "copy this" starter
 
 ### R7. Publish `0.1.0-alpha.0` to npm — #25, #13 · S · owner
 
@@ -196,7 +196,7 @@ await expect(reply).toResistPromptInjection(PROMPT_INJECTION_PROBES[0]);
 ```
 
 - [x] Judge tasks `refuse` and `injection` with prompts in `prompt.ts`
-- [ ] Covered by `PROMPT_VERSION` once R2 lands
+- [x] Covered by `PROMPT_VERSION` once R2 lands
 - [x] `PROMPT_INJECTION_PROBES` export (built-in probe list)
 - [ ] Recipe for looping probes with `test.describe` + `for` in README/docs
 - [x] Keyword-judge + e2e coverage for refuse / injection pass and fail paths

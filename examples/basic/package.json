@@ -1,0 +1,15 @@
+{
+  "name": "playwright-ai-assertions-example-basic",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Consumer smoke test and README starter for playwright-ai-assertions",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test -c playwright.config.ts",
+    "test:cjs": "playwright test -c playwright.config.cjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "playwright-ai-assertions": "file:../../playwright-ai-assertions-0.1.0-alpha.0.tgz"
+  }
+}
