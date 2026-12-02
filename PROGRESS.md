@@ -15,14 +15,14 @@ _Last updated: 2 Dec 2026._
 | **CI** | Green on recent `main` merges |
 | **Repo** | Public, topics set, not yet pinned on the profile |
 | **Real-model check** | Harness exists (`npm run bench:judge`); still needs a documented run against a live Ollama model (R5) |
-| **Next milestone** | Finish v0.1 publish blockers (R2–R7), then close remaining v0.2 acceptance gaps (S1–S5 leftovers + S4 reporter) |
+| **Next milestone** | Finish remaining v0.1 publish blockers (R3–R7), then close remaining v0.2 acceptance gaps (S1–S5 leftovers + S4 reporter) |
 
 ## Milestone progress
 
 | Milestone | Tasks done | Open | Notes |
 |---|---|---|---|
 | v0.0 Foundation | 4 / 4 | 0 | Done |
-| v0.1 First usable release | ~12 / 20 | ~8 | R1 merged; R5 harness landed; publish still blocked on R2/R3/R7 etc. |
+| v0.1 First usable release | ~13 / 20 | ~7 | R1 + R2 done; R5 harness landed; publish still blocked on R3/R7 etc. |
 | v0.2 Safety and reliability | ~4 / 8 partial | remaining | S1/S2/S3/S5 core shipped; full acceptance criteria still open; S4 not started |
 | v0.3 Credibility | 0 / 4 | 4 | #20–#23 |
 | Launch | 0 / 4 (1 partly done) | 4 | Repo public + topics; pin/article/post/CV remain |
@@ -57,7 +57,7 @@ _Last updated: 2 Dec 2026._
 |---|---|---|
 | `test`/`expect` with worker-scoped `aiJudge` | ✅ | Soft assertions covered for semantic matchers |
 | Locator text settling | ✅ | |
-| Verdict cache | ✅ | `samples` folded into key for majority aggregates; prompt version still missing (R2) |
+| Verdict cache | ✅ | `samples` + `PROMPT_VERSION` folded into key; saved records store `promptVersion` |
 | HTML report attachments | ✅ | Can include `samples` / `passRate` / `scores` |
 | Majority voting (`samples`) | 🟡 Partial (S3) | Strict majority + pass-rate; mean score (not median yet) |
 | Build / CI / release workflow | ✅ / ✅ / 🟡 | Release unused until npm token + tag |
@@ -76,7 +76,6 @@ _Last updated: 2 Dec 2026._
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Live judge quality still not written up | Users may distrust defaults | Finish R5 notes from `bench:judge` |
-| Prompt changes don't invalidate saved verdicts | Stale replay | R2 |
 | Retry policy incomplete vs roadmap | Occasional avoidable flakes / less polite unavailable handling | Finish S1 leftovers |
 | No cost reporter | Hard to budget live runs | S4 |
 | CJS type resolution | TS CJS users may see type errors | R3 |
@@ -85,6 +84,7 @@ _Last updated: 2 Dec 2026._
 
 | Date | What happened |
 |---|---|
+| 2 Dec 2026 | R2: `PROMPT_VERSION` in cache keys and saved verdict records; custom judges can opt in via `Judge.promptVersion` |
 | 2 Dec 2026 | v0.2 core landed on `main`: retries + `JudgeUnavailableError`, `samples` majority voting, `toRefuse` / `toResistPromptInjection` + probes, `expect.soft` coverage; ROADMAP/PROGRESS updated for partial S1–S5 |
 | 1 Dec 2026 | PR #32 merged: real-model judge benchmark harness (`npm run bench:judge`) |
 | 1 Dec 2026 | PR #31 merged: detailed roadmap with acceptance criteria + PROGRESS.md |

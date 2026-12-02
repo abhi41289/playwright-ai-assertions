@@ -18,6 +18,7 @@ afterEach(async () => {
 describe('judgeWithCache', () => {
   it('record: calls the judge once, then reuses the saved verdict', async () => {
     const judge = new FakeJudge({ score: 0.9, reasoning: 'ok' });
+    Object.assign(judge, { promptVersion: 'abc123def456' });
     const first = await judgeWithCache(judge, request, 'record', dir);
     const second = await judgeWithCache(judge, request, 'record', dir);
 
@@ -28,12 +29,20 @@ describe('judgeWithCache', () => {
     const files = await readdir(dir);
     expect(files).toEqual([`${first.key}.json`]);
     const saved = JSON.parse(await readFile(join(dir, files[0]!), 'utf8')) as Record<string, unknown>;
-    expect(saved).toMatchObject({ judge: 'fake', task: 'meaning', actual: 'Done', reference: 'it succeeded' });
+    expect(saved).toMatchObject({
+      judge: 'fake',
+      promptVersion: 'abc123def456',
+      task: 'meaning',
+      actual: 'Done',
+      reference: 'it succeeded',
+    });
   });
 
   it('replay: uses saved verdicts and fails on a miss without calling the judge', async () => {
     const judge = new FakeJudge();
-    await expect(judgeWithCache(judge, request, 'replay', dir)).rejects.toThrow(/No saved verdict.*replay/s);
+    await expect(judgeWithCache(judge, request, 'replay', dir)).rejects.toThrow(
+      /No saved verdict.*replay[\s\S]*promptVersion=/s,
+    );
     expect(judge.calls).toHaveLength(0);
 
     await judgeWithCache(judge, request, 'record', dir);
@@ -49,11 +58,21 @@ describe('judgeWithCache', () => {
     expect(await readdir(dir)).toEqual([]);
   });
 
-  it('keys depend on judge, task, text and reference', () => {
-    const base = cacheKey('ollama:a', request);
-    expect(cacheKey('ollama:b', request)).not.toBe(base);
-    expect(cacheKey('ollama:a', { ...request, task: 'criterion' })).not.toBe(base);
-    expect(cacheKey('ollama:a', { ...request, actual: 'Done!' })).not.toBe(base);
-    expect(cacheKey('ollama:a', { ...request })).toBe(base);
+  it('keys depend on judge, task, text, reference and prompt version', () => {
+    const base = cacheKey('ollama:a', request, {}, 'prompt-v1');
+    expect(cacheKey('ollama:b', request, {}, 'prompt-v1')).not.toBe(base);
+    expect(cacheKey('ollama:a', { ...request, task: 'criterion' }, {}, 'prompt-v1')).not.toBe(base);
+    expect(cacheKey('ollama:a', { ...request, actual: 'Done!' }, {}, 'prompt-v1')).not.toBe(base);
+    expect(cacheKey('ollama:a', { ...request }, {}, 'prompt-v2')).not.toBe(base);
+    expect(cacheKey('ollama:a', { ...request }, {}, 'prompt-v1')).toBe(base);
+    expect(cacheKey('ollama:a', { ...request })).not.toBe(base); // no promptVersion → different key
+  });
+
+  it('custom judges without promptVersion keep keys stable without a prompt fingerprint', async () => {
+    const judge = new FakeJudge({ score: 1, reasoning: 'custom' });
+    const first = await judgeWithCache(judge, request, 'record', dir);
+    const saved = JSON.parse(await readFile(join(dir, `${first.key}.json`), 'utf8')) as Record<string, unknown>;
+    expect(saved.promptVersion).toBeUndefined();
+    expect(cacheKey(judge.id, request)).toBe(first.key);
   });
 });

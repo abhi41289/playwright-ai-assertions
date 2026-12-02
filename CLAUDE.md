@@ -37,7 +37,7 @@ Live status is in **PROGRESS.md**; the prioritised task list with acceptance cri
 Update PROGRESS.md in every PR that changes a task's status. Snapshot on 2 Dec 2026:
 - v0.1 core + PII fix + judge-benchmark harness are on `main`. Repo is public; CI works. Not yet on npm (R7).
 - v0.2 core also on `main` (retries / soft / samples / refuse+injection), but S1–S5 acceptance criteria are only partly done; S4 cost reporter still open.
-- Before first publish: R2 (prompt version in cache key), R3 (`exports` types), and a documented live Ollama run for R5.
+- Before first publish: R3 (`exports` types), R4 (Node engines), and a documented live Ollama run for R5. R2 (prompt version in cache key) is done.
 
 ## Contributing to Playwright itself (separate track)
 Fork: `abhi41289/playwright` (last synced April 2026, so sync it first). Playwright needs an issue that's assigned or approved

@@ -10,11 +10,17 @@ export interface CachedVerdict {
   key: string;
 }
 
-/** Stable key: same text, reference, task, judge model (and optional extras) → same verdict file. */
-export function cacheKey(judgeId: string, request: JudgeRequest, extras: Record<string, unknown> = {}): string {
+/** Stable key: same text, reference, task, judge, prompt version (and optional extras) → same verdict file. */
+export function cacheKey(
+  judgeId: string,
+  request: JudgeRequest,
+  extras: Record<string, unknown> = {},
+  promptVersion?: string,
+): string {
   const payload = JSON.stringify({
     v: 1,
     judge: judgeId,
+    ...(promptVersion !== undefined ? { promptVersion } : {}),
     task: request.task,
     actual: request.actual,
     reference: request.reference,
@@ -40,7 +46,8 @@ export async function judgeWithCache(
   options: JudgeWithCacheOptions = {},
 ): Promise<CachedVerdict> {
   const extras = options.extras ?? {};
-  const key = cacheKey(judge.id, request, extras);
+  const promptVersion = judge.promptVersion;
+  const key = cacheKey(judge.id, request, extras, promptVersion);
   const file = join(dir, `${key}.json`);
 
   if (mode !== 'off') {
@@ -49,6 +56,7 @@ export async function judgeWithCache(
     if (mode === 'replay') {
       throw new Error(
         `No saved verdict for this assertion (cache mode "replay", judge "${judge.id}", key ${key}).\n` +
+          `This can happen after the app text changes, or after a judge prompt / model change (promptVersion=${promptVersion ?? 'none'}).\n` +
           `Run the tests once with cache: 'record' and a judge available, then commit the "${dir}" folder.`,
       );
     }
@@ -60,6 +68,7 @@ export async function judgeWithCache(
     await mkdir(dir, { recursive: true });
     const record = {
       judge: judge.id,
+      ...(promptVersion !== undefined ? { promptVersion } : {}),
       task: request.task,
       actual: request.actual,
       reference: request.reference,

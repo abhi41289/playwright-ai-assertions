@@ -30,6 +30,7 @@ export function withRetries(judge: Judge, retries: number, backoffMs = 150): Jud
 
   return {
     id: judge.id,
+    ...(judge.promptVersion !== undefined ? { promptVersion: judge.promptVersion } : {}),
     async evaluate(request: JudgeRequest): Promise<JudgeVerdict> {
       const attempts = retries + 1;
       let lastError: unknown;

@@ -115,7 +115,7 @@ export default defineConfig<AiJudgeWorkerOptions>({
 2. Commit that folder.
 3. In CI use `cache: 'replay'`. Saved verdicts are reused with no model needed. If the app's text changes, the assertion fails with a clear "no saved verdict" message, telling you to re-record.
 
-The cache key includes the judge model, the task, the text and the reference, so changing any of them triggers a fresh judgement.
+The cache key includes the judge model, the prompt version, the task, the text and the reference, so changing any of them triggers a fresh judgement. After a prompt or model change, re-record locally and commit the updated `.ai-judge-cache/` folder.
 
 ## Use your own `test` or `expect`
 

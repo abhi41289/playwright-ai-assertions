@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildUserPrompt, parseVerdict } from '../src/judges/prompt.js';
+import { buildUserPrompt, parseVerdict, PROMPT_VERSION } from '../src/judges/prompt.js';
 
 describe('parseVerdict', () => {
   it('parses plain JSON', () => {
@@ -27,6 +27,13 @@ describe('parseVerdict', () => {
     expect(() => parseVerdict('I think it passes')).toThrow(/did not return JSON/);
     expect(() => parseVerdict('{score: 1}')).toThrow(/invalid JSON/);
     expect(() => parseVerdict('{"reasoning": "no score"}')).toThrow(/no numeric "score"/);
+  });
+});
+
+describe('PROMPT_VERSION', () => {
+  it('is a stable 12-character hex fingerprint', () => {
+    expect(PROMPT_VERSION).toMatch(/^[0-9a-f]{12}$/);
+    expect(PROMPT_VERSION).toBe(PROMPT_VERSION);
   });
 });
 

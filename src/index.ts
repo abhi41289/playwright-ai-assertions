@@ -11,6 +11,7 @@ export { OpenAICompatibleJudge } from './judges/openai.js';
 export type { OpenAICompatibleJudgeOptions } from './judges/openai.js';
 export { AnthropicJudge } from './judges/anthropic.js';
 export type { AnthropicJudgeOptions } from './judges/anthropic.js';
+export { PROMPT_VERSION } from './judges/prompt.js';
 export { JudgeUnavailableError, withRetries, isRetryableJudgeError } from './judges/retry.js';
 
 export { findPii, luhnValid, mask } from './matchers/pii.js';

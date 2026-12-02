@@ -5,6 +5,12 @@
 export interface Judge {
   /** Short identifier shown in reports and used in cache keys, e.g. "ollama:llama3.1:8b". */
   readonly id: string;
+  /**
+   * Optional prompt fingerprint folded into the verdict cache key.
+   * Built-in judges set this to the shared `PROMPT_VERSION`. Custom judges should set it when they
+   * use a fixed prompt; if omitted, the cache key falls back to `id` + request fields only.
+   */
+  readonly promptVersion?: string;
   evaluate(request: JudgeRequest): Promise<JudgeVerdict>;
 }
 

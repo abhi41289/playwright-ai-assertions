@@ -54,18 +54,16 @@ adds `bench/pii-labelled.ts` (`npm run bench:pii`).
 - [x] PR #30 reviewed and merged to `main`
 - [ ] `CHANGELOG.md` mentions the fix under `0.1.0-alpha.0`
 
-### R2. Put the prompt version into the cache key · S · **new**
+### R2. Put the prompt version into the cache key · S · ✅ done
 
-`cacheKey()` in `src/cache.ts` hashes `{ v: 1, judge, task, actual, reference }`. It does **not** include the judge prompt, so
-when R4 tunes `src/judges/prompt.ts`, old saved verdicts keep replaying silently even though the judge would now answer
-differently. Fix this before the first publish, because changing key format afterwards invalidates every user's cache.
+`cacheKey()` now includes the judge prompt fingerprint so prompt edits invalidate replay.
 
-- [ ] Export a `PROMPT_VERSION` (short hash of `SYSTEM_PROMPT` + `TASK_INSTRUCTIONS`, computed at module load) from `prompt.ts`
-- [ ] `cacheKey()` includes it; the saved JSON record also stores `promptVersion` for humans reading the file
-- [ ] Custom `Judge` implementations can expose an optional `promptVersion` (or the key falls back to `judge.id` only), documented in `types.ts`
-- [ ] Unit test: changing the prompt text changes the key; same inputs give the same key across runs
-- [ ] Replay-miss message says the miss may be due to a prompt change and how to re-record
-- [ ] README "Stable CI" section lists the prompt version among the things that trigger a fresh judgement
+- [x] Export a `PROMPT_VERSION` (short hash of `SYSTEM_PROMPT` + `TASK_INSTRUCTIONS`, computed at module load) from `prompt.ts`
+- [x] `cacheKey()` includes it; the saved JSON record also stores `promptVersion` for humans reading the file
+- [x] Custom `Judge` implementations can expose an optional `promptVersion` (or the key falls back to `judge.id` only), documented in `types.ts`
+- [x] Unit test: changing the prompt version changes the key; same inputs give the same key across runs
+- [x] Replay-miss message says the miss may be due to a prompt change and how to re-record
+- [x] README "Stable CI" section lists the prompt version among the things that trigger a fresh judgement
 
 ### R3. Fix package `exports` so types resolve for ESM and CJS · S · **new**
 

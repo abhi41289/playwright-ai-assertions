@@ -1,6 +1,6 @@
 import type { Judge, JudgeRequest, JudgeVerdict } from '../types.js';
 import { postJson } from './http.js';
-import { buildUserPrompt, parseVerdict, SYSTEM_PROMPT } from './prompt.js';
+import { buildUserPrompt, parseVerdict, PROMPT_VERSION, SYSTEM_PROMPT } from './prompt.js';
 
 export interface AnthropicJudgeOptions {
   model?: string;
@@ -19,6 +19,7 @@ interface MessagesResponse {
 /** Judge backed by the Anthropic Messages API. */
 export class AnthropicJudge implements Judge {
   readonly id: string;
+  readonly promptVersion = PROMPT_VERSION;
   private readonly model: string;
   private readonly baseUrl: string;
   private readonly apiKey: string | undefined;

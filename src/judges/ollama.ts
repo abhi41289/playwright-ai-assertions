@@ -1,6 +1,6 @@
 import type { Judge, JudgeRequest, JudgeVerdict } from '../types.js';
 import { postJson } from './http.js';
-import { buildUserPrompt, parseVerdict, SYSTEM_PROMPT } from './prompt.js';
+import { buildUserPrompt, parseVerdict, PROMPT_VERSION, SYSTEM_PROMPT } from './prompt.js';
 
 export interface OllamaJudgeOptions {
   model?: string;
@@ -18,6 +18,7 @@ interface OllamaChatResponse {
 /** Judge backed by a local (or remote) Ollama server. Test data stays on your network. */
 export class OllamaJudge implements Judge {
   readonly id: string;
+  readonly promptVersion = PROMPT_VERSION;
   private readonly model: string;
   private readonly baseUrl: string;
   private readonly timeout: number;

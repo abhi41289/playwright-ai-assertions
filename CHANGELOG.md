@@ -8,6 +8,7 @@
 - Majority voting via `samples: N` with pass-rate reporting (live runs; aggregate cached)
 - Judge retries (`retries`, `retryBackoffMs`) and `JudgeUnavailableError` after exhaustion
 - Documented / tested `expect.soft` support for semantic matchers
+- `PROMPT_VERSION` fingerprint in verdict cache keys / saved records (invalidates replay after prompt edits)
 
 ## 0.1.0-alpha.0 (unreleased)
 
