@@ -26,6 +26,7 @@ _Last updated: 2 Dec 2026._
 | v0.2 Safety and reliability | ~4 / 8 partial | remaining | S1/S2/S3/S5 core shipped; full acceptance criteria still open; S4 not started |
 | v0.3 Credibility | 0 / 4 | 4 | #20–#23 |
 | Launch | 0 / 4 (1 partly done) | 4 | Repo public + topics; pin/article/post/CV remain |
+| Companion: agent-sandbox-redteam | 0 / 10 | 10 | Planned 2 Dec 2026; design in `docs/companion/agent-sandbox-redteam.md`; starts after R7 |
 
 ## What's built
 
