@@ -15,14 +15,14 @@ _Last updated: 2 Dec 2026._
 | **CI** | Green on recent `main` merges |
 | **Repo** | Public, topics set, not yet pinned on the profile |
 | **Real-model check** | Harness exists (`npm run bench:judge`); still needs a documented run against a live Ollama model (R5) |
-| **Next milestone** | Finish v0.1 publish blockers (R2–R7), then close remaining v0.2 acceptance gaps (S1–S5 leftovers + S4 reporter) |
+| **Next milestone** | Merge R2–R4 review branches, then R5 notes / R6 / R7 publish |
 
 ## Milestone progress
 
 | Milestone | Tasks done | Open | Notes |
 |---|---|---|---|
 | v0.0 Foundation | 4 / 4 | 0 | Done |
-| v0.1 First usable release | ~12 / 20 | ~8 | R1 merged; R5 harness landed; publish still blocked on R2/R3/R7 etc. |
+| v0.1 First usable release | ~14 / 20 | ~6 | R1 on main; R2–R4 on review branches; R5 harness on main; publish still needs R6/R7 |
 | v0.2 Safety and reliability | ~4 / 8 partial | remaining | S1/S2/S3/S5 core shipped; full acceptance criteria still open; S4 not started |
 | v0.3 Credibility | 0 / 4 | 4 | #20–#23 |
 | Launch | 0 / 4 (1 partly done) | 4 | Repo public + topics; pin/article/post/CV remain |
@@ -68,8 +68,8 @@ _Last updated: 2 Dec 2026._
 
 1. **Publish credentials.** Add `NPM_TOKEN` or npm trusted publishing, then cut `v0.1.0-alpha.0` (R7).
 2. **Pin the repo** on the GitHub profile, then close #24.
-3. **Node support.** Drop Node 20 or test it in CI (R4). Recommendation: require Node 22+.
-4. **Housekeeping:** close #13/#25 after the real publish; keep #15–#19 open until remaining S1–S5 acceptance boxes are done (or close with notes if partial ship is accepted).
+3. **Housekeeping:** close #13/#25 after the real publish; keep #15–#19 open until remaining S1–S5 acceptance boxes are done (or close with notes if partial ship is accepted).
+4. **Review/merge** branches: `cursor/r2-prompt-version-cache-84ec`, `cursor/r3-package-exports-types-84ec`, `cursor/r4-node22-engines-84ec`.
 
 ## Known gaps and risks
 
@@ -85,6 +85,8 @@ _Last updated: 2 Dec 2026._
 
 | Date | What happened |
 |---|---|
+| 2 Dec 2026 | R4: require Node 22+ (engines, tsup target, README); CI already on 22/24 |
+| 2 Dec 2026 | R3 + R2 review branches pushed (exports types; PROMPT_VERSION cache keys) |
 | 2 Dec 2026 | v0.2 core landed on `main`: retries + `JudgeUnavailableError`, `samples` majority voting, `toRefuse` / `toResistPromptInjection` + probes, `expect.soft` coverage; ROADMAP/PROGRESS updated for partial S1–S5 |
 | 1 Dec 2026 | PR #32 merged: real-model judge benchmark harness (`npm run bench:judge`) |
 | 1 Dec 2026 | PR #31 merged: detailed roadmap with acceptance criteria + PROGRESS.md |

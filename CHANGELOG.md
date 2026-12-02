@@ -9,6 +9,9 @@
 - Judge retries (`retries`, `retryBackoffMs`) and `JudgeUnavailableError` after exhaustion
 - Documented / tested `expect.soft` support for semantic matchers
 
+### Changed
+- Require Node 22+ (`engines`, tsup target, README); CI already covers 22/24
+
 ## 0.1.0-alpha.0 (unreleased)
 
 First working version.

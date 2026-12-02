@@ -56,7 +56,7 @@ npm i -D playwright-ai-assertions
 ollama pull llama3.1:8b   # or any model you prefer
 ```
 
-Requires `@playwright/test` 1.40+ and Node 20+.
+Requires `@playwright/test` 1.40+ and Node 22+.
 
 ## Matchers
 

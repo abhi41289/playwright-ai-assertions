@@ -79,12 +79,12 @@ declaration file ("masquerading as ESM").
 - [ ] `npx --yes publint` reports no errors
 - [ ] Add both as an `npm run lint:package` script and a step in the CI `check` job
 
-### R4. Align supported Node versions · S · **new**
+### R4. Align supported Node versions · S · ✅ done
 
-`engines.node` is `>=20` and tsup targets `node20`, but Node 20 reached end of life in April 2026 and CI only tests 22 and 24.
+Dropped Node 20 (EOL April 2026). CI already tests 22 and 24.
 
-- [ ] Decide: drop 20 (recommended: `engines >=22`, tsup `target: 'node22'`) or add 20 back to the CI matrix
-- [ ] `engines`, `tsup.config.ts`, CI matrix and README "Requires" line all agree
+- [x] Decide: drop 20 (`engines >=22`, tsup `target: 'node22'`)
+- [x] `engines`, `tsup.config.ts`, CI matrix and README "Requires" line all agree
 
 ### R5. Verify against a real Ollama model and tune the prompt · M · **new** (CLAUDE.md "Next up" #2)
 
