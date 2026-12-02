@@ -15,14 +15,14 @@ _Last updated: 2 Dec 2026._
 | **CI** | Green on recent `main` merges |
 | **Repo** | Public, topics set, not yet pinned on the profile |
 | **Real-model check** | Harness exists (`npm run bench:judge`); still needs a documented run against a live Ollama model (R5) |
-| **Next milestone** | Finish v0.1 publish blockers (R2–R7), then close remaining v0.2 acceptance gaps (S1–S5 leftovers + S4 reporter) |
+| **Next milestone** | Merge R2–R4/R6 review branches, finish R5 notes, then owner publish (R7) |
 
 ## Milestone progress
 
 | Milestone | Tasks done | Open | Notes |
 |---|---|---|---|
 | v0.0 Foundation | 4 / 4 | 0 | Done |
-| v0.1 First usable release | ~12 / 20 | ~8 | R1 merged; R5 harness landed; publish still blocked on R2/R3/R7 etc. |
+| v0.1 First usable release | ~15 / 20 | ~5 | R1 on main; R2–R4/R6 on review branches; R5 harness on main; publish needs R7 |
 | v0.2 Safety and reliability | ~4 / 8 partial | remaining | S1/S2/S3/S5 core shipped; full acceptance criteria still open; S4 not started |
 | v0.3 Credibility | 0 / 4 | 4 | #20–#23 |
 | Launch | 0 / 4 (1 partly done) | 4 | Repo public + topics; pin/article/post/CV remain |
@@ -85,6 +85,8 @@ _Last updated: 2 Dec 2026._
 
 | Date | What happened |
 |---|---|
+| 2 Dec 2026 | R6: `examples/basic` consumer smoke + CI `consumer` job (pack → install → ESM/CJS Playwright) |
+| 2 Dec 2026 | R2–R4 review branches pushed (prompt cache key, exports types, Node 22+) |
 | 2 Dec 2026 | v0.2 core landed on `main`: retries + `JudgeUnavailableError`, `samples` majority voting, `toRefuse` / `toResistPromptInjection` + probes, `expect.soft` coverage; ROADMAP/PROGRESS updated for partial S1–S5 |
 | 1 Dec 2026 | PR #32 merged: real-model judge benchmark harness (`npm run bench:judge`) |
 | 1 Dec 2026 | PR #31 merged: detailed roadmap with acceptance criteria + PROGRESS.md |

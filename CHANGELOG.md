@@ -8,6 +8,7 @@
 - Majority voting via `samples: N` with pass-rate reporting (live runs; aggregate cached)
 - Judge retries (`retries`, `retryBackoffMs`) and `JudgeUnavailableError` after exhaustion
 - Documented / tested `expect.soft` support for semantic matchers
+- `examples/basic` consumer smoke (ESM + CJS) installed from `npm pack` in CI
 
 ## 0.1.0-alpha.0 (unreleased)
 

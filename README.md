@@ -58,6 +58,8 @@ ollama pull llama3.1:8b   # or any model you prefer
 
 Requires `@playwright/test` 1.40+ and Node 20+.
 
+For a minimal copy-paste starter that uses `FakeJudge` (no model required), see [`examples/basic`](examples/basic).
+
 ## Matchers
 
 | Matcher | Passes when | Model call |

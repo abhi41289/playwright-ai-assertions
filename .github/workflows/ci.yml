@@ -42,3 +42,23 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  consumer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm pack
+      - name: Install packed tarball into examples/basic
+        run: |
+          TARBALL="$(ls playwright-ai-assertions-*.tgz | head -n1)"
+          cd examples/basic
+          npm install "../../${TARBALL}"
+          npx playwright install --with-deps chromium
+          npm test
+          npm run test:cjs

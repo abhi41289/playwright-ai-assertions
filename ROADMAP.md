@@ -102,13 +102,11 @@ biggest unknown before telling people to use it.
 - [ ] Clear error when Ollama returns 404 "model not found": the message tells the user to run `ollama pull <model>`
 - [ ] Honest summary of the results in README ("checked against N cases on model X; your mileage will vary")
 
-### R6. Consumer install smoke test · S · **new**
+### R6. Consumer install smoke test · S · ✅ done
 
-Unit and e2e tests import from `src/`, so a packaging mistake (missing file, wrong export, broken CJS) wouldn't be caught.
-
-- [ ] `examples/basic/` with its own `package.json`, a `playwright.config.ts` using `aiJudge` + `FakeJudge`, and one spec that uses all four matchers
-- [ ] CI job: `npm pack` → install the tarball into `examples/basic` → run its Playwright test, for both an ESM and a CJS config
-- [ ] The example doubles as the README's "copy this" starter
+- [x] `examples/basic/` with its own `package.json`, a `playwright.config.ts` using `aiJudge` + `FakeJudge`, and one spec that uses all four matchers
+- [x] CI job: `npm pack` → install the tarball into `examples/basic` → run its Playwright test, for both an ESM and a CJS config
+- [x] The example doubles as the README's "copy this" starter
 
 ### R7. Publish `0.1.0-alpha.0` to npm — #25, #13 · S · owner
 

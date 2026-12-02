@@ -1,0 +1,13 @@
+{
+  "name": "playwright-ai-assertions-basic-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:cjs": "playwright test -c playwright.config.cjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "playwright-ai-assertions": "file:../../playwright-ai-assertions-0.1.0-alpha.0.tgz"
+  }
+}
