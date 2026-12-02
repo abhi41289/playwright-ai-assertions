@@ -28,9 +28,16 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
-    }
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist"
@@ -43,8 +50,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "check": "npm run typecheck && npm test && npm run test:e2e && npm run build",
-    "prepublishOnly": "npm run typecheck && npm test && npm run build",
+    "check": "npm run typecheck && npm test && npm run test:e2e && npm run build && npm run lint:package",
+    "lint:package": "npx --yes publint && npx --yes @arethetypeswrong/cli --pack .",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build && npm run lint:package",
     "bench:pii": "tsx bench/pii-labelled.ts",
     "bench:judge": "tsx bench/judge-benchmark.ts"
   },

@@ -67,17 +67,13 @@ differently. Fix this before the first publish, because changing key format afte
 - [ ] Replay-miss message says the miss may be due to a prompt change and how to re-record
 - [ ] README "Stable CI" section lists the prompt version among the things that trigger a fresh judgement
 
-### R3. Fix package `exports` so types resolve for ESM and CJS · S · **new**
+### R3. Fix package `exports` so types resolve for ESM and CJS · S · ✅ done
 
-`package.json` `exports` has `import`/`require` but no `types` conditions. tsup already emits both `dist/index.d.ts` and
-`dist/index.d.cts`, but TypeScript users on `moduleResolution: node16/nodenext` who `require()` the package get the ESM
-declaration file ("masquerading as ESM").
-
-- [ ] `exports["."]` becomes `{ import: { types: "./dist/index.d.ts", default: "./dist/index.js" }, require: { types: "./dist/index.d.cts", default: "./dist/index.cjs" } }`
-- [ ] `"./package.json": "./package.json"` exported too
-- [ ] `npx --yes @arethetypeswrong/cli --pack` reports no problems (run with npx, don't add it as a dependency)
-- [ ] `npx --yes publint` reports no errors
-- [ ] Add both as an `npm run lint:package` script and a step in the CI `check` job
+- [x] `exports["."]` becomes `{ import: { types: "./dist/index.d.ts", default: "./dist/index.js" }, require: { types: "./dist/index.d.cts", default: "./dist/index.cjs" } }`
+- [x] `"./package.json": "./package.json"` exported too
+- [x] `npx --yes @arethetypeswrong/cli --pack` reports no problems (run with npx, don't add it as a dependency)
+- [x] `npx --yes publint` reports no errors
+- [x] Add both as an `npm run lint:package` script and a step in the CI `check` job
 
 ### R4. Align supported Node versions · S · **new**
 

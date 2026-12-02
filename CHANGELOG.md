@@ -9,6 +9,9 @@
 - Judge retries (`retries`, `retryBackoffMs`) and `JudgeUnavailableError` after exhaustion
 - Documented / tested `expect.soft` support for semantic matchers
 
+### Fixed
+- Package `exports` now include separate ESM/CJS `types` conditions; `npm run lint:package` (publint + arethetypeswrong) in CI
+
 ## 0.1.0-alpha.0 (unreleased)
 
 First working version.
