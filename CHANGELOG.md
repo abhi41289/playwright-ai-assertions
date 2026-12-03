@@ -8,6 +8,13 @@
 - Majority voting via `samples: N` with pass-rate reporting (live runs; aggregate cached)
 - Judge retries (`retries`, `retryBackoffMs`) and `JudgeUnavailableError` after exhaustion
 - Documented / tested `expect.soft` support for semantic matchers
+- `PROMPT_VERSION` folded into verdict cache keys; saved records store `promptVersion` (R2)
+- `examples/basic` consumer smoke (ESM + CJS) and CI `consumer` job (R6)
+
+### Changed
+- Package `exports` include dual `types` conditions for ESM and CJS (R3)
+- `engines.node` and tsup target raised to Node 22+ (R4)
+- Declared `"sideEffects": false` for cleaner tree-shaking
 
 ## 0.1.0-alpha.0 (unreleased)
 

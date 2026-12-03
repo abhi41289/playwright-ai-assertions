@@ -56,7 +56,9 @@ npm i -D playwright-ai-assertions
 ollama pull llama3.1:8b   # or any model you prefer
 ```
 
-Requires `@playwright/test` 1.40+ and Node 20+.
+Requires `@playwright/test` 1.40+ and Node 22+.
+
+A copy-paste starter that installs the package and runs the four core matchers with `FakeJudge` (no model) lives in [`examples/basic`](examples/basic).
 
 ## Matchers
 
@@ -115,7 +117,7 @@ export default defineConfig<AiJudgeWorkerOptions>({
 2. Commit that folder.
 3. In CI use `cache: 'replay'`. Saved verdicts are reused with no model needed. If the app's text changes, the assertion fails with a clear "no saved verdict" message, telling you to re-record.
 
-The cache key includes the judge model, the task, the text and the reference, so changing any of them triggers a fresh judgement.
+The cache key includes the judge model, the task, the text, the reference and the built-in prompt version, so changing any of them triggers a fresh judgement. Custom judges can set `promptVersion` for the same behaviour; otherwise they key only on `id`.
 
 ## Use your own `test` or `expect`
 

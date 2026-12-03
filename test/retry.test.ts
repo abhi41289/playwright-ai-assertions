@@ -67,4 +67,13 @@ describe('withRetries', () => {
     await expect(wrapped.evaluate(request)).rejects.toBeInstanceOf(JudgeUnavailableError);
     expect(evaluate).toHaveBeenCalledTimes(1);
   });
+
+  it('preserves promptVersion on the wrapped judge', () => {
+    const wrapped = withRetries(
+      { id: 'ollama:x', promptVersion: 'abc123def456', evaluate: async () => ({ score: 1, reasoning: 'ok' }) },
+      1,
+      1,
+    );
+    expect(wrapped.promptVersion).toBe('abc123def456');
+  });
 });

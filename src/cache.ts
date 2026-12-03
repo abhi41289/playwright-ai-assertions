@@ -39,7 +39,11 @@ export async function judgeWithCache(
   dir: string,
   options: JudgeWithCacheOptions = {},
 ): Promise<CachedVerdict> {
-  const extras = options.extras ?? {};
+  const promptVersion = judge.promptVersion;
+  const extras: Record<string, unknown> = {
+    ...(options.extras ?? {}),
+    ...(promptVersion !== undefined ? { promptVersion } : {}),
+  };
   const key = cacheKey(judge.id, request, extras);
   const file = join(dir, `${key}.json`);
 
@@ -49,7 +53,8 @@ export async function judgeWithCache(
     if (mode === 'replay') {
       throw new Error(
         `No saved verdict for this assertion (cache mode "replay", judge "${judge.id}", key ${key}).\n` +
-          `Run the tests once with cache: 'record' and a judge available, then commit the "${dir}" folder.`,
+          `Run the tests once with cache: 'record' and a judge available, then commit the "${dir}" folder.\n` +
+          `A miss can also mean the judge prompt changed (prompt version is part of the cache key); re-record after prompt or model updates.`,
       );
     }
   }

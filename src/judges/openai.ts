@@ -1,6 +1,6 @@
 import type { Judge, JudgeRequest, JudgeVerdict } from '../types.js';
 import { postJson } from './http.js';
-import { buildUserPrompt, parseVerdict, SYSTEM_PROMPT } from './prompt.js';
+import { buildUserPrompt, parseVerdict, PROMPT_VERSION, SYSTEM_PROMPT } from './prompt.js';
 
 export interface OpenAICompatibleJudgeOptions {
   model?: string;
@@ -19,6 +19,7 @@ interface ChatCompletionResponse {
 /** Judge for OpenAI and any OpenAI-compatible API (Azure OpenAI, LM Studio, vLLM, OpenRouter, ...). */
 export class OpenAICompatibleJudge implements Judge {
   readonly id: string;
+  readonly promptVersion = PROMPT_VERSION;
   private readonly model: string;
   private readonly baseUrl: string;
   private readonly apiKey: string | undefined;
