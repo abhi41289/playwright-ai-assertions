@@ -147,6 +147,17 @@ Semantic assertions are **extra evidence, not the only gate**. Keep hard pass/fa
 
 Ideas and issues are very welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), the [roadmap](ROADMAP.md) and [current progress](PROGRESS.md).
 
+### Automated PR review
+
+Pull requests get an automated review from Claude ([`.github/workflows/claude-code-review.yml`](.github/workflows/claude-code-review.yml)) when they are opened, updated, reopened or marked ready for review. Findings are posted as inline comments. Like the semantic matchers, it is a second pair of eyes, not a merge gate: CI and a human review still decide.
+
+Maintainer setup (once):
+
+1. Add an Anthropic API key as a repository secret named **`ANTHROPIC_API_KEY`** (Settings → Secrets and variables → Actions → New repository secret). Without it the review job fails; the rest of CI is unaffected.
+2. Install the [Claude GitHub App](https://github.com/apps/claude) on this repository, so the review can post comments.
+
+Drafts are skipped. PRs from forks are skipped too, because GitHub does not pass secrets to workflows triggered by forks.
+
 ## License
 
 [MIT](LICENSE) © Abhishek Raj P
