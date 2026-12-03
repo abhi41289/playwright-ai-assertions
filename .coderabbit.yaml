@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://docs.coderabbit.ai/schema/schema.v3.json
+# CodeRabbit reviews every pull request through its GitHub App; no workflow or API key needed.
+# Reference: https://docs.coderabbit.ai/reference/configuration-v3
+version: 3
+language: en-US
+
+reviews:
+  behavior:
+    profile: chill
+    # Lockfile churn and recorded judge verdicts are noise in a review.
+    path_filters:
+      - "!package-lock.json"
+      - "!**/.ai-judge-cache/**"
+      - "!dist/**"
+  auto_review:
+    enabled: true
+    drafts: false
+  tools:
+    gitleaks:
+      enabled: true
+    actionlint:
+      enabled: true
