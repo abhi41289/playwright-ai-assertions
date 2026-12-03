@@ -149,6 +149,12 @@ Semantic assertions are **extra evidence, not the only gate**. Keep hard pass/fa
 
 Ideas and issues are very welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), the [roadmap](ROADMAP.md) and [current progress](PROGRESS.md).
 
+### Automated PR review
+
+Pull requests are reviewed automatically by [CodeRabbit](https://www.coderabbit.ai/), which posts a summary and inline comments when a PR is opened or updated. Its settings live in [`.coderabbit.yaml`](.coderabbit.yaml); it also reads [CLAUDE.md](CLAUDE.md) as project guidelines. Like the semantic matchers, it is a second pair of eyes, not a merge gate: CI and a human review still decide.
+
+Maintainer setup (once): install the [CodeRabbit GitHub App](https://github.com/apps/coderabbitai) and give it access to this repository. No API key or workflow is needed. Draft PRs are skipped; comment `@coderabbitai review` on a PR to ask for a review by hand.
+
 ## License
 
 [MIT](LICENSE) © Abhishek Raj P
