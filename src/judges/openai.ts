@@ -34,7 +34,7 @@ export class OpenAICompatibleJudge implements Judge {
   }
 
   async evaluate(request: JudgeRequest): Promise<JudgeVerdict> {
-    const hostedByOpenAi = /\/\/api\.openai\.com\b/.test(this.baseUrl);
+    const hostedByOpenAi = isHostedOpenAi(this.baseUrl);
     if (!this.apiKey && hostedByOpenAi) {
       throw new Error('OpenAI-compatible judge needs an API key: set OPENAI_API_KEY or pass apiKey.');
     }
@@ -65,5 +65,13 @@ export class OpenAICompatibleJudge implements Judge {
       };
     }
     return verdict;
+  }
+}
+
+function isHostedOpenAi(baseUrl: string): boolean {
+  try {
+    return new URL(baseUrl).hostname === 'api.openai.com';
+  } catch {
+    return false;
   }
 }

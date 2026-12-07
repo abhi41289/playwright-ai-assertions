@@ -101,7 +101,22 @@ describe('OpenAICompatibleJudge', () => {
 
   it('fails on the public OpenAI host when OPENAI_API_KEY is missing', async () => {
     vi.stubEnv('OPENAI_API_KEY', '');
-    await expect(new OpenAICompatibleJudge().evaluate(request)).rejects.toThrow(/OPENAI_API_KEY/);
+    vi.stubEnv('OPENAI_BASE_URL', 'http://api.openai.com.localhost:1234/v1');
+    const fetch = vi.fn(async () => {
+      throw new TypeError('unexpected fetch');
+    });
+    vi.stubGlobal('fetch', fetch);
+    await expect(
+      new OpenAICompatibleJudge({ baseUrl: 'https://api.openai.com/v1' }).evaluate(request),
+    ).rejects.toThrow(/OPENAI_API_KEY/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('does not require a key for a hostname that only starts like api.openai.com', async () => {
+    vi.stubEnv('OPENAI_API_KEY', '');
+    const fetch = mockFetch(200, { choices: [{ message: { content: '{"score":1}' } }] });
+    await new OpenAICompatibleJudge({ baseUrl: 'http://api.openai.com.localhost:1234/v1' }).evaluate(request);
+    expect(fetch).toHaveBeenCalledOnce();
   });
 
   it('omits auth for local servers without a key', async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FakeJudge } from '../src/judges/fake.js';
 import { JudgeHttpError } from '../src/judges/http.js';
-import { JudgeUnavailableError, backoffDelayMs, isRetryableJudgeError, withRetries } from '../src/judges/retry.js';
+import { JudgeUnavailableError, backoffDelayMs, isAvailabilityFailure, isRetryableJudgeError, withRetries } from '../src/judges/retry.js';
 import type { Judge, JudgeRequest } from '../src/types.js';
 
 const request: JudgeRequest = { task: 'meaning', actual: 'hi', reference: 'hello' };
@@ -25,6 +25,20 @@ describe('isRetryableJudgeError', () => {
     expect(isRetryableJudgeError(new JudgeHttpError('Ollama', 400, 'bad request'))).toBe(false);
     expect(isRetryableJudgeError(new Error('OpenAI-compatible judge returned HTTP 404: missing route'))).toBe(false);
   });
+
+  it('still retries a malformed reply that happens to mention an HTTP code', () => {
+    expect(isRetryableJudgeError(new Error('Judge did not return JSON. Raw reply: HTTP 400'))).toBe(true);
+  });
+
+  it('treats outages as availability failures and config errors as not', () => {
+    expect(isAvailabilityFailure(new Error('Could not reach the Ollama judge: timed out after 20 ms'))).toBe(true);
+    const auth = new JudgeUnavailableError('down', {
+      attempts: 1,
+      cause: new Error('Anthropic judge needs an API key'),
+    });
+    expect(isAvailabilityFailure(auth)).toBe(false);
+    expect(isAvailabilityFailure(new JudgeHttpError('Ollama', 404, 'model "x" is not pulled'))).toBe(false);
+  });
 });
 
 describe('backoffDelayMs', () => {
@@ -35,8 +49,9 @@ describe('backoffDelayMs', () => {
     expect(backoffDelayMs(1, 150, () => 0.5)).toBe(225);
   });
 
-  it('honours Retry-After over the computed delay', () => {
+  it('honours Retry-After over the computed delay and caps a long wait', () => {
     expect(backoffDelayMs(3, 150, () => 0, 5_000)).toBe(5_000);
+    expect(backoffDelayMs(1, 150, () => 0, 120_000)).toBe(30_000);
   });
 });
 

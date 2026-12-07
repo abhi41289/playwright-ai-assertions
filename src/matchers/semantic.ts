@@ -1,7 +1,7 @@
 import { test, type ExpectMatcherState, type Locator, type MatcherReturnType } from '@playwright/test';
 import { judgeWithCache } from '../cache.js';
 import { getCacheDir, getCacheMode, getJudge, getOnUnavailable, getThreshold } from '../config.js';
-import { JudgeUnavailableError } from '../judges/retry.js';
+import { isAvailabilityFailure } from '../judges/retry.js';
 import { attachToReport } from '../report.js';
 import { resolveText, truncate } from '../text.js';
 import type { CacheMode, Judge, JudgeRequest, JudgeTask, JudgeVerdict, SemanticMatcherOptions } from '../types.js';
@@ -143,6 +143,26 @@ function sumUsage(verdicts: JudgeVerdict[]): JudgeVerdict['usage'] {
   return any ? { inputTokens, outputTokens } : undefined;
 }
 
+/**
+ * Hard assertions throw via `test.skip`, which stops the test.
+ * Soft assertions swallow that throw and would record a failure, so for those
+ * the test is marked skipped and the matcher passes. Later assertions still run.
+ */
+function skipBecauseJudgeIsDown(message: string): void {
+  const info = test.info();
+  info.annotations.push({ type: 'skip', description: message });
+  const mutable = info as { expectedStatus: string; status?: string };
+  mutable.expectedStatus = 'skipped';
+  mutable.status = 'skipped';
+  if (!currentExpectIsSoft()) test.skip(true, message);
+}
+
+function currentExpectIsSoft(): boolean {
+  const info = test.info() as { _steps?: Array<{ title?: string; endWallTime?: number }> };
+  const open = [...(info._steps ?? [])].reverse().find((step) => step.endWallTime === undefined);
+  return typeof open?.title === 'string' && /\bsoft\b/.test(open.title);
+}
+
 function taskLabel(task: JudgeTask): string {
   switch (task) {
     case 'meaning':
@@ -179,8 +199,13 @@ async function runSemantic(
   try {
     sampled = await evaluateWithSamples(judge, task, actual, reference, options, threshold);
   } catch (error) {
-    if (getOnUnavailable() === 'skip' && error instanceof JudgeUnavailableError) {
-      test.skip(true, error.message);
+    if (getOnUnavailable() === 'skip' && isAvailabilityFailure(error)) {
+      skipBecauseJudgeIsDown(error instanceof Error ? error.message : String(error));
+      return {
+        pass: true,
+        message: () => 'Judge unavailable; test skipped.',
+        name: matcherName,
+      };
     }
     throw error;
   }

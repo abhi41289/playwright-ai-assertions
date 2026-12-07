@@ -11,7 +11,7 @@ _Last updated: 7 Dec 2026._
 |---|---|
 | **Current version** | `0.1.0-alpha.0` in `package.json`, **not published** to npm (name still unclaimed) |
 | **Branch state** | `main` includes v0.1 (PR #29), PII fix (PR #30), detailed roadmap (PR #31), judge benchmark harness (PR #32), plus v0.2 safety/reliability core (retries, soft, samples, refuse/injection) |
-| **Tests** | Unit + e2e suites green locally after v0.2 work (44 unit / 27 e2e at last check on the feature branch) |
+| **Tests** | 63 unit tests and 28 e2e passed (2 skipped: hard and soft `onUnavailable: 'skip'`) on the first-run/retries branch |
 | **CI** | Green on recent `main` merges |
 | **Repo** | Public, topics set, not yet pinned on the profile |
 | **Real-model check** | Harness exists (`npm run bench:judge`); still needs a documented run against a live Ollama model (R5) |
@@ -79,12 +79,13 @@ _Last updated: 7 Dec 2026._
 | Live judge quality still not written up | Users may distrust defaults | Finish R5 notes from `bench:judge` |
 | Retry policy incomplete vs roadmap | Occasional avoidable flakes / less polite unavailable handling | Finish S1 leftovers |
 | No cost reporter | Hard to budget live runs | S4 |
-| Consumer packaging unverified in older builds | Packaging mistakes may slip through | Mitigated by R6 `examples/basic` + CI `consumer` job |
+| Consumer lock hashes an older pack | `examples/basic` `npm ci` fails with `EINTEGRITY` after the package changes | CI refreshes the lock against the tarball it just packed, then runs `npm ci` |
 
 ## Log
 
 | Date | What happened |
 |---|---|
+| 7 Dec 2026 | Review follow-up: `onUnavailable: 'skip'` applies only to outages (including `retries: 0` and soft assertions). HTTP status is read from structured errors, and `Retry-After` waits are capped at 30s. Release job installs npm 11.5.1 so OIDC publish works after the first token publish. |
 | 7 Dec 2026 | S1 retry policy finished (exponential backoff, jitter, Retry-After, 408/429, `onUnavailable: 'skip'`). S8 first-run errors. R9 docs polish. Release workflow prefers npm trusted publishing (OIDC) and falls back to `NPM_TOKEN`. |
 | 2 Dec 2026 | R2–R4 + R6 publish blockers: `PROMPT_VERSION` in cache key, dual `exports` types + `lint:package`, Node 22+, `examples/basic` consumer smoke |
 | 2 Dec 2026 | v0.2 core landed on `main`: retries + `JudgeUnavailableError`, `samples` majority voting, `toRefuse` / `toResistPromptInjection` + probes, `expect.soft` coverage; ROADMAP/PROGRESS updated for partial S1–S5 |

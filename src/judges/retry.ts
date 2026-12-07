@@ -14,10 +14,13 @@ export class JudgeUnavailableError extends Error {
   }
 }
 
+const MAX_BACKOFF_MS = 30_000;
+
 function httpStatus(error: unknown): number | undefined {
   if (error instanceof JudgeHttpError) return error.status;
   const message = error instanceof Error ? error.message : String(error);
-  const match = /HTTP (\d{3})/.exec(message);
+  // Only our own HTTP error prefix. A malformed model reply may mention "HTTP 400".
+  const match = /judge returned HTTP (\d{3})\b/i.exec(message);
   return match ? Number(match[1]) : undefined;
 }
 
@@ -42,10 +45,16 @@ export function backoffDelayMs(
   random: () => number = Math.random,
   retryAfterMs?: number,
 ): number {
-  if (retryAfterMs !== undefined) return Math.max(0, retryAfterMs);
-  const exponential = backoffMs * 2 ** (attempt - 1);
-  const jitter = Math.floor(Math.max(0, random()) * backoffMs);
-  return exponential + jitter;
+  const raw = retryAfterMs !== undefined
+    ? Math.max(0, retryAfterMs)
+    : backoffMs * 2 ** (attempt - 1) + Math.floor(Math.max(0, random()) * backoffMs);
+  return Math.min(raw, MAX_BACKOFF_MS);
+}
+
+/** True when the failure is an outage (timeout, network, 408, 429, 5xx), not a config error. */
+export function isAvailabilityFailure(error: unknown): boolean {
+  const root = error instanceof JudgeUnavailableError ? error.cause : error;
+  return isRetryableJudgeError(root);
 }
 
 function retryAfterOf(error: unknown): number | undefined {

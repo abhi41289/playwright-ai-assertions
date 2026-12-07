@@ -110,10 +110,26 @@ test('onUnavailable skip stops the test when the judge is down', async () => {
     baseUrl: 'http://127.0.0.1:9',
     cache: 'off',
     requestTimeout: 100,
-    retries: 1,
-    retryBackoffMs: 1,
+    retries: 0,
     onUnavailable: 'skip',
   });
   await expect('anything').toMatchMeaning('something else');
   throw new Error('onUnavailable skip should have stopped this test');
+});
+
+test('soft onUnavailable skip does not record a soft failure', async () => {
+  configureJudge({
+    provider: 'ollama',
+    baseUrl: 'http://127.0.0.1:9',
+    cache: 'off',
+    requestTimeout: 100,
+    retries: 0,
+    onUnavailable: 'skip',
+  });
+  const info = test.info();
+  const errorsBefore = info.errors.length;
+  await expect.soft('anything').toMatchMeaning('something else');
+  expect(info.errors.length).toBe(errorsBefore);
+  expect(info.expectedStatus).toBe('skipped');
+  await expect('still here').toContain('still');
 });
