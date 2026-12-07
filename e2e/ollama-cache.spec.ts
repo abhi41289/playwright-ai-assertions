@@ -3,7 +3,8 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { configureJudge, expect, test } from '../src/index.js';
+import { expect as playwrightExpect } from '@playwright/test';
+import { aiMatchers, configureJudge, expect, test } from '../src/index.js';
 
 // Exercises the real Ollama judge code path end to end, against a local mock of Ollama's /api/chat.
 let server: Server;
@@ -101,4 +102,131 @@ test('retries then reports Judge unavailable', async () => {
     .then(() => undefined, (e: Error) => e);
   expect(error?.message).toMatch(/Judge unavailable \(ollama:llama3\.1:8b\) after 3 attempt\(s\)/);
   expect(error?.message).toMatch(/Could not reach the Ollama judge/);
+  expect(error?.message).toMatch(/ollama serve/);
+});
+
+test('onUnavailable skip stops the test when the judge is down', async () => {
+  configureJudge({
+    provider: 'ollama',
+    baseUrl: 'http://127.0.0.1:9',
+    cache: 'off',
+    requestTimeout: 100,
+    retries: 0,
+    onUnavailable: 'skip',
+  });
+  await expect('anything').toMatchMeaning('something else');
+  throw new Error('onUnavailable skip should have stopped this test');
+});
+
+test('onUnavailable skip still fails a missing replay verdict', async () => {
+  configureJudge({
+    provider: 'ollama',
+    model: 'llama3.1:8b',
+    baseUrl: 'http://127.0.0.1:9',
+    cache: 'replay',
+    cacheDir,
+    retries: 0,
+    onUnavailable: 'skip',
+  });
+  const error = await expect('never recorded')
+    .toMatchMeaning('no saved verdict')
+    .then(() => undefined, (e: Error) => e);
+  expect(error?.message).toMatch(/No saved verdict for this assertion \(cache mode "replay"/);
+  expect(test.info().status).toBe('passed');
+});
+
+test('soft negated onUnavailable skip does not record a failure', async () => {
+  configureJudge({
+    provider: 'ollama',
+    baseUrl: 'http://127.0.0.1:9',
+    cache: 'off',
+    requestTimeout: 100,
+    retries: 0,
+    onUnavailable: 'skip',
+  });
+  const info = test.info();
+  const errorsBefore = info.errors.length;
+  await expect.soft('anything').not.toMatchMeaning('something else');
+  expect(info.errors.length).toBe(errorsBefore);
+  expect(info.status).toBe('skipped');
+});
+
+test('a custom expect message does not turn a hard outage into a soft skip', async () => {
+  configureJudge({
+    provider: 'ollama',
+    baseUrl: 'http://127.0.0.1:9',
+    cache: 'off',
+    requestTimeout: 100,
+    retries: 0,
+    onUnavailable: 'skip',
+  });
+  await expect('anything', 'soft semantic check').toMatchMeaning('something else');
+  throw new Error('a hard expect should have stopped this test');
+});
+
+test('a custom expect message on expect.soft does not record a failure', async () => {
+  configureJudge({
+    provider: 'ollama',
+    baseUrl: 'http://127.0.0.1:9',
+    cache: 'off',
+    requestTimeout: 100,
+    retries: 0,
+    onUnavailable: 'skip',
+  });
+  const info = test.info();
+  const errorsBefore = info.errors.length;
+  await expect.soft('anything', 'semantic check').not.toMatchMeaning('something else');
+  expect(info.errors.length).toBe(errorsBefore);
+  expect(info.status).toBe('skipped');
+});
+
+test('expect.configure({ soft: true }) does not record a failure on an outage', async () => {
+  configureJudge({
+    provider: 'ollama',
+    baseUrl: 'http://127.0.0.1:9',
+    cache: 'off',
+    requestTimeout: 100,
+    retries: 0,
+    onUnavailable: 'skip',
+  });
+  const info = test.info();
+  const errorsBefore = info.errors.length;
+  const softExpect = expect.configure({ soft: true });
+  await softExpect('anything', 'hard wording').toMatchMeaning('something else');
+  expect(info.errors.length).toBe(errorsBefore);
+  expect(info.status).toBe('skipped');
+});
+
+test('an expect extended with aiMatchers keeps expect.soft on an outage', async () => {
+  configureJudge({
+    provider: 'ollama',
+    baseUrl: 'http://127.0.0.1:9',
+    cache: 'off',
+    requestTimeout: 100,
+    retries: 0,
+    onUnavailable: 'skip',
+  });
+  const extended = playwrightExpect.extend(aiMatchers);
+  const info = test.info();
+  const errorsBefore = info.errors.length;
+  await extended.soft('anything', 'semantic check').toMatchMeaning('something else');
+  expect(info.errors.length).toBe(errorsBefore);
+  expect(info.status).toBe('skipped');
+});
+
+test('soft onUnavailable skip does not record a soft failure', async () => {
+  configureJudge({
+    provider: 'ollama',
+    baseUrl: 'http://127.0.0.1:9',
+    cache: 'off',
+    requestTimeout: 100,
+    retries: 0,
+    onUnavailable: 'skip',
+  });
+  const info = test.info();
+  const errorsBefore = info.errors.length;
+  await expect.soft('anything').toMatchMeaning('something else');
+  expect(info.errors.length).toBe(errorsBefore);
+  expect(info.expectedStatus).toBe('skipped');
+  await expect('still here').toContain('still');
 });

@@ -1,5 +1,5 @@
 import type { Judge, JudgeRequest, JudgeVerdict } from '../types.js';
-import { postJson } from './http.js';
+import { assertAbsoluteHttpUrl, JudgeHttpError, JudgeTransportError, postJson } from './http.js';
 import { buildUserPrompt, parseVerdict, PROMPT_VERSION, SYSTEM_PROMPT } from './prompt.js';
 
 export interface OllamaJudgeOptions {
@@ -26,27 +26,33 @@ export class OllamaJudge implements Judge {
   constructor(options: OllamaJudgeOptions = {}) {
     this.model = options.model ?? 'llama3.1:8b';
     this.baseUrl = trimSlash(options.baseUrl ?? process.env.OLLAMA_HOST ?? 'http://localhost:11434');
+    assertAbsoluteHttpUrl(this.baseUrl, 'Ollama baseUrl');
     this.timeout = options.requestTimeout ?? 60_000;
     this.id = `ollama:${this.model}`;
   }
 
   async evaluate(request: JudgeRequest): Promise<JudgeVerdict> {
-    const data = (await postJson(
-      `${this.baseUrl}/api/chat`,
-      {
-        model: this.model,
-        stream: false,
-        format: 'json',
-        options: { temperature: 0 },
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: buildUserPrompt(request) },
-        ],
-      },
-      {},
-      this.timeout,
-      'Ollama',
-    )) as OllamaChatResponse;
+    let data: OllamaChatResponse;
+    try {
+      data = (await postJson(
+        `${this.baseUrl}/api/chat`,
+        {
+          model: this.model,
+          stream: false,
+          format: 'json',
+          options: { temperature: 0 },
+          messages: [
+            { role: 'system', content: SYSTEM_PROMPT },
+            { role: 'user', content: buildUserPrompt(request) },
+          ],
+        },
+        {},
+        this.timeout,
+        'Ollama',
+      )) as OllamaChatResponse;
+    } catch (error) {
+      throw explainOllamaError(error, this.baseUrl, this.model);
+    }
 
     const verdict: JudgeVerdict = parseVerdict(data.message?.content ?? '');
     if (data.prompt_eval_count !== undefined || data.eval_count !== undefined) {
@@ -54,6 +60,26 @@ export class OllamaJudge implements Judge {
     }
     return verdict;
   }
+}
+
+function explainOllamaError(error: unknown, baseUrl: string, model: string): unknown {
+  if (error instanceof JudgeHttpError && error.status === 404) {
+    return new JudgeHttpError(
+      'Ollama',
+      404,
+      `model "${model}" is not pulled (not found). Run \`ollama pull ${model}\`. Server: ${baseUrl}`,
+      error.retryAfterMs,
+    );
+  }
+  if (error instanceof JudgeTransportError) {
+    const host = process.env.OLLAMA_HOST;
+    const hostNote = host ? ` OLLAMA_HOST is set to ${host}.` : '';
+    return new JudgeTransportError(
+      `${error.message}. If Ollama is not running, start it with \`ollama serve\`.${hostNote}`,
+      { cause: error },
+    );
+  }
+  return error;
 }
 
 function trimSlash(url: string): string {

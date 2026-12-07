@@ -3,13 +3,18 @@
 ## Unreleased
 
 ### Added
+- `onUnavailable: 'skip'` to skip a Playwright test when the judge cannot be reached, including `retries: 0`. Custom judges throw `JudgeTransportError` for that case
+- Clear first-run errors: unknown `aiJudge` keys, missing `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`, Ollama not running (`ollama serve`), and a model that is not pulled (`ollama pull`)
 - `toRefuse(disallowedRequest)` and `toResistPromptInjection(injection)` safety matchers
 - Built-in `PROMPT_INJECTION_PROBES` list for injection resistance suites
 - Majority voting via `samples: N` with pass-rate reporting (live runs; aggregate cached)
-- Judge retries (`retries`, `retryBackoffMs`) and `JudgeUnavailableError` after exhaustion
+- Judge retries (`retries`, `retryBackoffMs`) and `JudgeUnavailableError` after exhaustion. Backoff is exponential with jitter, and a `Retry-After` header is honoured. 408 and 429 are retried; other 4xx responses are not
 - Documented / tested `expect.soft` support for semantic matchers
 - `PROMPT_VERSION` folded into verdict cache keys; saved records store `promptVersion` (R2)
 - `examples/basic` consumer smoke (ESM + CJS) and CI `consumer` job (R6)
+
+### Fixed
+- `onUnavailable: 'skip'` follows `expect` versus `expect.soft` even when the assertion has a custom message, including `expect.configure({ soft: true })` and `expect.extend(aiMatchers)`. A judge URL that is not absolute, and a retry that already received a malformed reply, fail the test instead of skipping it. A stalled 408, 429, or 5xx body still counts as an outage
 
 ### Changed
 - Package `exports` include dual `types` conditions for ESM and CJS (R3)

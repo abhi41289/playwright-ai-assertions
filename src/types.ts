@@ -70,12 +70,28 @@ export interface AiJudgeOptions {
   /** Per-request timeout for judge calls in ms. Default 60000. */
   requestTimeout?: number;
   /**
-   * Extra attempts after a transient judge failure (timeout, 5xx, malformed JSON).
+   * Extra attempts after a transient judge failure (timeout, 408, 429, 5xx, malformed JSON).
    * Default 2 (3 attempts total). Set 0 to fail on the first error.
+   * Auth errors, other 4xx responses and a missing Ollama model are not retried.
    */
   retries?: number;
-  /** Base backoff between retries in ms. Default 150; grows linearly per attempt. */
+  /**
+   * Base backoff between retries in ms. Default 150.
+   * The wait is `retryBackoffMs * 2^(attempt-1)` plus up to one base interval of jitter.
+   * A `Retry-After` response header replaces that wait.
+   */
   retryBackoffMs?: number;
+  /**
+   * What to do when the judge cannot return a verdict because it is down
+   * (network, timeout, 408, 429, 5xx). Applies with any `retries` value, including 0.
+   * A custom judge reports that by throwing `JudgeTransportError`. Native `fetch` failures count too.
+   * Auth errors, a missing API key, a model that is not pulled, a missing replay verdict,
+   * and invalid matcher options always fail the test.
+   * - 'fail' (default): the assertion fails. After at least one retry the error is `JudgeUnavailableError`.
+   * - 'skip': the Playwright test is skipped. A soft assertion does not record a failure;
+   *   a hard assertion stops the test immediately. An earlier failure is left in place.
+   */
+  onUnavailable?: 'fail' | 'skip';
 }
 
 /** Options accepted by every semantic matcher call. */

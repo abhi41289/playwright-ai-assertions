@@ -1,5 +1,5 @@
 import type { Judge, JudgeRequest, JudgeVerdict } from '../types.js';
-import { postJson } from './http.js';
+import { assertAbsoluteHttpUrl, postJson } from './http.js';
 import { buildUserPrompt, parseVerdict, PROMPT_VERSION, SYSTEM_PROMPT } from './prompt.js';
 
 export interface AnthropicJudgeOptions {
@@ -28,6 +28,7 @@ export class AnthropicJudge implements Judge {
   constructor(options: AnthropicJudgeOptions = {}) {
     this.model = options.model ?? 'claude-haiku-5-5';
     this.baseUrl = (options.baseUrl ?? 'https://api.anthropic.com').replace(/\/+$/, '');
+    assertAbsoluteHttpUrl(this.baseUrl, 'Anthropic baseUrl');
     this.apiKey = options.apiKey ?? process.env.ANTHROPIC_API_KEY;
     this.timeout = options.requestTimeout ?? 60_000;
     this.id = `anthropic:${this.model}`;

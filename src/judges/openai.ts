@@ -1,5 +1,5 @@
 import type { Judge, JudgeRequest, JudgeVerdict } from '../types.js';
-import { postJson } from './http.js';
+import { assertAbsoluteHttpUrl, postJson } from './http.js';
 import { buildUserPrompt, parseVerdict, PROMPT_VERSION, SYSTEM_PROMPT } from './prompt.js';
 
 export interface OpenAICompatibleJudgeOptions {
@@ -28,12 +28,17 @@ export class OpenAICompatibleJudge implements Judge {
   constructor(options: OpenAICompatibleJudgeOptions = {}) {
     this.model = options.model ?? 'gpt-4o-mini';
     this.baseUrl = (options.baseUrl ?? process.env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1').replace(/\/+$/, '');
+    assertAbsoluteHttpUrl(this.baseUrl, 'OpenAI-compatible baseUrl');
     this.apiKey = options.apiKey ?? process.env.OPENAI_API_KEY;
     this.timeout = options.requestTimeout ?? 60_000;
     this.id = `openai-compatible:${this.model}`;
   }
 
   async evaluate(request: JudgeRequest): Promise<JudgeVerdict> {
+    const hostedByOpenAi = isHostedOpenAi(this.baseUrl);
+    if (!this.apiKey && hostedByOpenAi) {
+      throw new Error('OpenAI-compatible judge needs an API key: set OPENAI_API_KEY or pass apiKey.');
+    }
     const headers: Record<string, string> = {};
     if (this.apiKey) headers.authorization = `Bearer ${this.apiKey}`;
 
@@ -61,5 +66,13 @@ export class OpenAICompatibleJudge implements Judge {
       };
     }
     return verdict;
+  }
+}
+
+function isHostedOpenAi(baseUrl: string): boolean {
+  try {
+    return new URL(baseUrl).hostname === 'api.openai.com';
+  } catch {
+    return false;
   }
 }

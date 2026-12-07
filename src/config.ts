@@ -8,8 +8,43 @@ export const DEFAULT_THRESHOLD = 0.7;
 export const DEFAULT_CACHE_DIR = '.ai-judge-cache';
 export const DEFAULT_RETRIES = 2;
 
+const AI_JUDGE_OPTION_KEYS = [
+  'provider',
+  'model',
+  'baseUrl',
+  'apiKey',
+  'judge',
+  'threshold',
+  'cache',
+  'cacheDir',
+  'requestTimeout',
+  'retries',
+  'retryBackoffMs',
+  'onUnavailable',
+] as const satisfies readonly (keyof AiJudgeOptions)[];
+
+type MissingAiJudgeKey = Exclude<keyof AiJudgeOptions, (typeof AI_JUDGE_OPTION_KEYS)[number]>;
+const _aiJudgeKeysCovered: MissingAiJudgeKey extends never ? true : MissingAiJudgeKey = true;
+void _aiJudgeKeysCovered;
+
+/** Reject typos such as `treshold` before they are silently ignored. */
+export function assertKnownAiJudgeOptions(options: object): void {
+  const unknown = Object.keys(options).filter((key) => !(AI_JUDGE_OPTION_KEYS as readonly string[]).includes(key));
+  if (unknown.length === 0) return;
+  throw new Error(
+    `Unknown aiJudge option(s): ${unknown.join(', ')}. Valid keys: ${AI_JUDGE_OPTION_KEYS.join(', ')}.`,
+  );
+}
+
+function assertOnUnavailable(value: AiJudgeOptions['onUnavailable']): void {
+  if (value === undefined || value === 'fail' || value === 'skip') return;
+  throw new Error(`onUnavailable must be 'fail' or 'skip', got ${JSON.stringify(value)}`);
+}
+
 /** Build a judge from options. A custom `judge` wins over `provider`. */
 export function createJudge(options: AiJudgeOptions = {}): Judge {
+  assertKnownAiJudgeOptions(options);
+  assertOnUnavailable(options.onUnavailable);
   const base = options.judge ?? buildProviderJudge(options);
   const retries = options.retries ?? DEFAULT_RETRIES;
   if (retries === 0) return base;
@@ -48,6 +83,8 @@ const context: JudgeContext = { options: {}, judge: undefined };
  * call it yourself if you register `aiMatchers` on your own `expect`.
  */
 export function configureJudge(options: AiJudgeOptions = {}): void {
+  assertKnownAiJudgeOptions(options);
+  assertOnUnavailable(options.onUnavailable);
   context.options = { ...options };
   context.judge = undefined; // built lazily, so a missing provider only fails when it is used
 }
@@ -75,4 +112,8 @@ export function getCacheMode(override?: CacheMode): CacheMode {
 
 export function getCacheDir(): string {
   return context.options.cacheDir ?? DEFAULT_CACHE_DIR;
+}
+
+export function getOnUnavailable(): 'fail' | 'skip' {
+  return context.options.onUnavailable ?? 'fail';
 }

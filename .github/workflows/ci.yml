@@ -59,8 +59,10 @@ jobs:
       - name: Install packed tarball into examples/basic
         working-directory: examples/basic
         run: |
-          npm install
-          npm install "$(ls ../../playwright-ai-assertions-*.tgz | head -n 1)"
+          # Naming the file dependency forces npm to rehash the tarball this job
+          # just packed. A bare --package-lock-only keeps the previous integrity.
+          npm install --package-lock-only playwright-ai-assertions@file:../../playwright-ai-assertions-0.1.0-alpha.0.tgz
+          npm ci
           npx playwright install chromium
       - name: ESM consumer smoke
         working-directory: examples/basic

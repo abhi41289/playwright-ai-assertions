@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AnthropicJudge } from '../src/judges/anthropic.js';
+import { JudgeTransportError, parseRetryAfter } from '../src/judges/http.js';
+import { isAvailabilityFailure } from '../src/judges/retry.js';
 import { OllamaJudge } from '../src/judges/ollama.js';
 import { OpenAICompatibleJudge } from '../src/judges/openai.js';
 
@@ -43,14 +45,87 @@ describe('OllamaJudge', () => {
     expect(fetch.mock.calls[0]?.[0]).toBe('http://0.0.0.0:11434/api/chat');
   });
 
-  it('explains when Ollama is not reachable', async () => {
+  it('names OLLAMA_HOST when the server cannot be reached', async () => {
+    vi.stubEnv('OLLAMA_HOST', 'http://ollama.internal:11434');
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('fetch failed'); }));
-    await expect(new OllamaJudge().evaluate(request)).rejects.toThrow(/Could not reach the Ollama judge/);
+    await expect(new OllamaJudge().evaluate(request)).rejects.toThrow(
+      /http:\/\/ollama\.internal:11434\/api\/chat[\s\S]*OLLAMA_HOST is set to http:\/\/ollama\.internal:11434/,
+    );
   });
 
-  it('surfaces HTTP errors, e.g. a model that is not pulled', async () => {
+  it('explains when Ollama is not reachable', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('fetch failed'); }));
+    await expect(new OllamaJudge({ baseUrl: 'http://127.0.0.1:11434' }).evaluate(request)).rejects.toThrow(
+      /Could not reach the Ollama judge at http:\/\/127\.0\.0\.1:11434\/api\/chat[\s\S]*ollama serve/,
+    );
+  });
+
+  it('classifies a stalled 503 body from the status instead of waiting forever', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init: RequestInit) => {
+        const stream = new ReadableStream({
+          start(controller) {
+            const fail = () => controller.error(new Error('aborted'));
+            if (init.signal?.aborted) fail();
+            else init.signal?.addEventListener('abort', fail, { once: true });
+          },
+        });
+        return Promise.resolve(new Response(stream, { status: 503 }));
+      }),
+    );
+    const error = await new OllamaJudge({ baseUrl: 'http://127.0.0.1:11434', requestTimeout: 40 }).evaluate(request).then(
+      () => undefined,
+      (caught: unknown) => caught,
+    );
+    expect(isAvailabilityFailure(error)).toBe(true);
+    expect((error as Error).message).toMatch(/HTTP 503/);
+  });
+
+  it('treats an unreadable success body as a transport failure and a 404 body as that status', async () => {
+    const hang = (status: number) => ({
+      ok: status >= 200 && status < 300,
+      status,
+      headers: { get: () => null },
+      text: async () => {
+        throw new Error('socket hang up');
+      },
+    });
+    vi.stubGlobal('fetch', vi.fn(async () => hang(200)));
+    const success = await new OllamaJudge({ baseUrl: 'http://127.0.0.1:11434' }).evaluate(request).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(success).toBeInstanceOf(JudgeTransportError);
+    expect(isAvailabilityFailure(success)).toBe(true);
+
+    vi.stubGlobal('fetch', vi.fn(async () => hang(404)));
+    const missing = await new OllamaJudge().evaluate(request).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(isAvailabilityFailure(missing)).toBe(false);
+    expect(missing).toBeInstanceOf(Error);
+    expect((missing as Error).message).toMatch(/HTTP 404/);
+
+    vi.stubGlobal('fetch', vi.fn(async () => hang(503)));
+    const busy = await new OllamaJudge({ baseUrl: 'http://127.0.0.1:11434' }).evaluate(request).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(isAvailabilityFailure(busy)).toBe(true);
+  });
+
+  it('tells you to pull a model that is not installed', async () => {
     mockFetch(404, { error: 'model "llama3.1:8b" not found, try pulling it first' });
-    await expect(new OllamaJudge().evaluate(request)).rejects.toThrow(/HTTP 404.*not found/);
+    await expect(new OllamaJudge().evaluate(request)).rejects.toThrow(/HTTP 404[\s\S]*not found[\s\S]*ollama pull llama3\.1:8b/);
+  });
+
+  it('parses Retry-After as seconds and as an HTTP date', () => {
+    expect(parseRetryAfter('2')).toBe(2000);
+    const now = Date.parse('Wed, 21 Oct 2026 07:28:00 GMT');
+    expect(parseRetryAfter('Wed, 21 Oct 2026 07:28:05 GMT', now)).toBe(5000);
+    expect(parseRetryAfter(null)).toBeUndefined();
   });
 
   it('times out slow judges', async () => {
@@ -81,6 +156,42 @@ describe('OpenAICompatibleJudge', () => {
     expect(verdict).toEqual({ score: 0.2, reasoning: 'different', usage: { inputTokens: 50, outputTokens: 9 } });
   });
 
+  it('rejects a base URL that is not absolute without calling the network', async () => {
+    const fetch = vi.fn(async () => {
+      throw new Error('fetch should not run');
+    });
+    vi.stubGlobal('fetch', fetch);
+    expect(() => new OpenAICompatibleJudge({ baseUrl: 'not a url', apiKey: 'test' })).toThrow(/absolute http/);
+    expect(fetch).not.toHaveBeenCalled();
+    let caught: unknown;
+    try {
+      new OpenAICompatibleJudge({ baseUrl: 'not a url', apiKey: 'test' });
+    } catch (error) {
+      caught = error;
+    }
+    expect(isAvailabilityFailure(caught)).toBe(false);
+  });
+
+  it('fails on the public OpenAI host when OPENAI_API_KEY is missing', async () => {
+    vi.stubEnv('OPENAI_API_KEY', '');
+    vi.stubEnv('OPENAI_BASE_URL', 'http://api.openai.com.localhost:1234/v1');
+    const fetch = vi.fn(async () => {
+      throw new TypeError('unexpected fetch');
+    });
+    vi.stubGlobal('fetch', fetch);
+    await expect(
+      new OpenAICompatibleJudge({ baseUrl: 'https://api.openai.com/v1' }).evaluate(request),
+    ).rejects.toThrow(/OPENAI_API_KEY/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('does not require a key for a hostname that only starts like api.openai.com', async () => {
+    vi.stubEnv('OPENAI_API_KEY', '');
+    const fetch = mockFetch(200, { choices: [{ message: { content: '{"score":1}' } }] });
+    await new OpenAICompatibleJudge({ baseUrl: 'http://api.openai.com.localhost:1234/v1' }).evaluate(request);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
   it('omits auth for local servers without a key', async () => {
     vi.stubEnv('OPENAI_API_KEY', '');
     const fetch = mockFetch(200, { choices: [{ message: { content: '{"score":1}' } }] });
@@ -107,6 +218,6 @@ describe('AnthropicJudge', () => {
 
   it('fails clearly without an API key', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', '');
-    await expect(new AnthropicJudge().evaluate(request)).rejects.toThrow(/needs an API key/);
+    await expect(new AnthropicJudge().evaluate(request)).rejects.toThrow(/ANTHROPIC_API_KEY/);
   });
 });

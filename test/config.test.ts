@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { configureJudge, createJudge, getCacheMode, getJudge, getThreshold, setJudge } from '../src/config.js';
+import { assertKnownAiJudgeOptions, configureJudge, createJudge, getCacheMode, getJudge, getOnUnavailable, getThreshold, setJudge } from '../src/config.js';
+import type { AiJudgeOptions } from '../src/types.js';
 import { FakeJudge } from '../src/judges/fake.js';
 
 describe('createJudge', () => {
@@ -26,6 +27,17 @@ describe('createJudge', () => {
   it('rejects unknown providers', () => {
     expect(() => createJudge({ provider: 'gemini' as never })).toThrow(/Unknown aiJudge provider "gemini"/);
   });
+
+  it('rejects unknown option keys and names the valid ones', () => {
+    const options = { treshold: 0.5 } as AiJudgeOptions;
+    expect(() => assertKnownAiJudgeOptions(options)).toThrow(/Unknown aiJudge option\(s\): treshold/);
+    expect(() => createJudge(options)).toThrow(/Valid keys:.*threshold/);
+    expect(() => configureJudge(options)).toThrow(/treshold/);
+  });
+
+  it('rejects an unknown onUnavailable value', () => {
+    expect(() => createJudge({ onUnavailable: 'ignore' as 'fail' })).toThrow(/onUnavailable must be 'fail' or 'skip'/);
+  });
 });
 
 describe('judge context', () => {
@@ -41,9 +53,12 @@ describe('judge context', () => {
     expect(getJudge()).toBe(fake);
     expect(getThreshold()).toBe(0.8);
 
+    configureJudge({ onUnavailable: 'skip' });
+    expect(getOnUnavailable()).toBe('skip');
     configureJudge();
     expect(getCacheMode()).toBe('record');
     expect(getThreshold()).toBe(0.7);
+    expect(getOnUnavailable()).toBe('fail');
   });
 
   it('validates thresholds', () => {

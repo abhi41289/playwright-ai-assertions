@@ -1,11 +1,19 @@
-import type { ExpectMatcherState, Locator, MatcherReturnType } from '@playwright/test';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { test, type ExpectMatcherState, type Locator, type MatcherReturnType } from '@playwright/test';
 import { judgeWithCache } from '../cache.js';
-import { getCacheDir, getCacheMode, getJudge, getThreshold } from '../config.js';
+import { getCacheDir, getCacheMode, getJudge, getOnUnavailable, getThreshold } from '../config.js';
+import { isAvailabilityFailure } from '../judges/retry.js';
 import { attachToReport } from '../report.js';
 import { resolveText, truncate } from '../text.js';
 import type { CacheMode, Judge, JudgeRequest, JudgeTask, JudgeVerdict, SemanticMatcherOptions } from '../types.js';
 
 export type TextSubject = string | Locator;
+
+/**
+ * Playwright does not pass `expect.soft` into a custom matcher, and a custom
+ * expect message replaces the step title. The package `expect` records the mode here.
+ */
+export const expectSoftMode = new AsyncLocalStorage<boolean>();
 
 const DEFAULT_SETTLE_MS = 500;
 
@@ -142,6 +150,36 @@ function sumUsage(verdicts: JudgeVerdict[]): JudgeVerdict['usage'] {
   return any ? { inputTokens, outputTokens } : undefined;
 }
 
+const ALREADY_DECIDED = new Set(['failed', 'timedOut', 'interrupted']);
+
+/**
+ * Record a skip for a judge outage.
+ * An earlier failure, timeout or interruption stays as it is.
+ */
+export function recordUnavailableSkip(
+  info: {
+    status?: string;
+    expectedStatus: string;
+    annotations: { push(annotation: { type: string; description?: string }): unknown };
+  },
+  message: string,
+): void {
+  info.annotations.push({ type: 'skip', description: message });
+  if (info.status !== undefined && ALREADY_DECIDED.has(info.status)) return;
+  info.expectedStatus = 'skipped';
+  info.status = 'skipped';
+}
+
+/**
+ * Hard assertions throw via `test.skip`, which stops the test.
+ * Soft assertions swallow that throw and would record a failure, so for those
+ * the test is marked skipped and the matcher passes. Later assertions still run.
+ */
+function skipBecauseJudgeIsDown(message: string): void {
+  recordUnavailableSkip(test.info(), message);
+  if (expectSoftMode.getStore() !== true) test.skip(true, message);
+}
+
 function taskLabel(task: JudgeTask): string {
   switch (task) {
     case 'meaning':
@@ -174,7 +212,21 @@ async function runSemantic(
     timeout: options.timeout ?? state.timeout,
   });
   const judge = options.judge ?? getJudge();
-  const sampled = await evaluateWithSamples(judge, task, actual, reference, options, threshold);
+  let sampled: SampledVerdict;
+  try {
+    sampled = await evaluateWithSamples(judge, task, actual, reference, options, threshold);
+  } catch (error) {
+    if (getOnUnavailable() === 'skip' && isAvailabilityFailure(error)) {
+      skipBecauseJudgeIsDown(error instanceof Error ? error.message : String(error));
+      return {
+        // `.not` inverts `pass`. A negated outage must not look like a failed match.
+        pass: !state.isNot,
+        message: () => 'Judge unavailable; test skipped.',
+        name: matcherName,
+      };
+    }
+    throw error;
+  }
 
   const majority = sampled.samples > 1;
   const pass = majority ? sampled.passRate > 0.5 : sampled.verdict.score >= threshold;
