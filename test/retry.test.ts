@@ -59,6 +59,21 @@ describe('isRetryableJudgeError', () => {
     const refused = new TypeError('fetch failed');
     (refused as { cause?: unknown }).cause = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
     expect(isAvailabilityFailure(new JudgeUnavailableError('down', { attempts: 1, cause: refused }))).toBe(true);
+    const foreignTransport = Object.assign(new Error('down from the other build'), {
+      [Symbol.for('playwright-ai-assertions.JudgeTransportError')]: true,
+    });
+    const foreignHttp = Object.assign(new Error('busy from the other build'), {
+      [Symbol.for('playwright-ai-assertions.JudgeHttpError')]: true,
+      status: 503,
+    });
+    const foreignMissing = Object.assign(new Error('missing from the other build'), {
+      [Symbol.for('playwright-ai-assertions.JudgeHttpError')]: true,
+      status: 404,
+    });
+    expect(isAvailabilityFailure(foreignTransport)).toBe(true);
+    expect(isAvailabilityFailure(foreignHttp)).toBe(true);
+    expect(isAvailabilityFailure(foreignMissing)).toBe(false);
+    expect(isAvailabilityFailure(new Error('OpenAI-compatible baseUrl must be an absolute http(s) URL, got "not a url".'))).toBe(false);
   });
 });
 
@@ -156,6 +171,38 @@ describe('withRetries', () => {
     const wrapped = withRetries(limited, 1, 10_000, () => 0);
     await expect(wrapped.evaluate(request)).resolves.toEqual({ score: 1, reasoning: 'after retry-after' });
     expect(attempts).toBe(2);
+  });
+
+  it('does not call an outage a pure outage when an earlier attempt returned a bad verdict', async () => {
+    let attempts = 0;
+    const mixed: Judge = {
+      id: 'mixed',
+      async evaluate() {
+        attempts++;
+        if (attempts === 1) throw new Error('Judge did not return JSON. Raw reply: nope');
+        throw new JudgeHttpError('Ollama', 503, 'busy');
+      },
+    };
+    const error = await withRetries(mixed, 1, 0).evaluate(request).then(
+      () => undefined,
+      (caught: unknown) => caught,
+    );
+    expect(isAvailabilityFailure(error)).toBe(false);
+    expect((error as Error).message).toMatch(/did not return JSON/);
+  });
+
+  it('stays an outage when every attempt failed to reach the judge', async () => {
+    const down: Judge = {
+      id: 'down',
+      async evaluate() {
+        throw new TypeError('fetch failed');
+      },
+    };
+    const error = await withRetries(down, 1, 0).evaluate(request).then(
+      () => undefined,
+      (caught: unknown) => caught,
+    );
+    expect(isAvailabilityFailure(error)).toBe(true);
   });
 
   it('preserves promptVersion on the wrapped judge', () => {

@@ -150,6 +150,35 @@ test('soft negated onUnavailable skip does not record a failure', async () => {
   expect(info.status).toBe('skipped');
 });
 
+test('a custom expect message does not turn a hard outage into a soft skip', async () => {
+  configureJudge({
+    provider: 'ollama',
+    baseUrl: 'http://127.0.0.1:9',
+    cache: 'off',
+    requestTimeout: 100,
+    retries: 0,
+    onUnavailable: 'skip',
+  });
+  await expect('anything', 'soft semantic check').toMatchMeaning('something else');
+  throw new Error('a hard expect should have stopped this test');
+});
+
+test('a custom expect message on expect.soft does not record a failure', async () => {
+  configureJudge({
+    provider: 'ollama',
+    baseUrl: 'http://127.0.0.1:9',
+    cache: 'off',
+    requestTimeout: 100,
+    retries: 0,
+    onUnavailable: 'skip',
+  });
+  const info = test.info();
+  const errorsBefore = info.errors.length;
+  await expect.soft('anything', 'semantic check').not.toMatchMeaning('something else');
+  expect(info.errors.length).toBe(errorsBefore);
+  expect(info.status).toBe('skipped');
+});
+
 test('soft onUnavailable skip does not record a soft failure', async () => {
   configureJudge({
     provider: 'ollama',

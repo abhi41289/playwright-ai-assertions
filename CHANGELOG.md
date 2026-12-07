@@ -13,6 +13,9 @@
 - `PROMPT_VERSION` folded into verdict cache keys; saved records store `promptVersion` (R2)
 - `examples/basic` consumer smoke (ESM + CJS) and CI `consumer` job (R6)
 
+### Fixed
+- `onUnavailable: 'skip'` follows `expect` versus `expect.soft` even when the assertion has a custom message. A judge URL that is not absolute, and a retry that already received a malformed reply, fail the test instead of skipping it
+
 ### Changed
 - Package `exports` include dual `types` conditions for ESM and CJS (R3)
 - `engines.node` and tsup target raised to Node 22+ (R4)

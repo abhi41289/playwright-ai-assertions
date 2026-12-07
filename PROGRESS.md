@@ -85,6 +85,7 @@ _Last updated: 7 Dec 2026._
 
 | Date | What happened |
 |---|---|
+| 7 Dec 2026 | Soft versus hard skip is recorded by the package `expect`, so a custom expect message cannot change it. A bad judge URL and a retry that already saw a malformed reply are not outages. |
 | 7 Dec 2026 | Outage detection uses `JudgeTransportError` and native fetch failures, including an unreadable response body. Soft versus hard skip follows that matcher's own title. |
 | 7 Dec 2026 | Skip-on-outage no longer hides a cache miss, a bad `samples` value, a negated soft check, or an earlier failure. The npm publish job receives the OIDC token only after the tag and tests pass. |
 | 7 Dec 2026 | Review follow-up: `onUnavailable: 'skip'` applies only to outages (including `retries: 0` and soft assertions). HTTP status is read from structured errors, and `Retry-After` waits are capped at 30s. Release job installs npm 11.5.1 so OIDC publish works after the first token publish. |

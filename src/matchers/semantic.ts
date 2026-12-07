@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { test, type ExpectMatcherState, type Locator, type MatcherReturnType } from '@playwright/test';
 import { judgeWithCache } from '../cache.js';
 import { getCacheDir, getCacheMode, getJudge, getOnUnavailable, getThreshold } from '../config.js';
@@ -7,6 +8,12 @@ import { resolveText, truncate } from '../text.js';
 import type { CacheMode, Judge, JudgeRequest, JudgeTask, JudgeVerdict, SemanticMatcherOptions } from '../types.js';
 
 export type TextSubject = string | Locator;
+
+/**
+ * Playwright does not pass `expect.soft` into a custom matcher, and a custom
+ * expect message replaces the step title. The package `expect` records the mode here.
+ */
+export const expectSoftMode = new AsyncLocalStorage<boolean>();
 
 const DEFAULT_SETTLE_MS = 500;
 
@@ -168,15 +175,9 @@ export function recordUnavailableSkip(
  * Soft assertions swallow that throw and would record a failure, so for those
  * the test is marked skipped and the matcher passes. Later assertions still run.
  */
-function skipBecauseJudgeIsDown(state: ExpectMatcherState, message: string): void {
+function skipBecauseJudgeIsDown(message: string): void {
   recordUnavailableSkip(test.info(), message);
-  if (!expectIsSoft(state)) test.skip(true, message);
-}
-
-/** Uses this matcher's own title. Another open step must not decide soft vs hard. */
-function expectIsSoft(state: ExpectMatcherState): boolean {
-  const title = (state as ExpectMatcherState & { title?: string }).title;
-  return typeof title === 'string' && /\bsoft\b/.test(title);
+  if (expectSoftMode.getStore() !== true) test.skip(true, message);
 }
 
 function taskLabel(task: JudgeTask): string {
@@ -216,7 +217,7 @@ async function runSemantic(
     sampled = await evaluateWithSamples(judge, task, actual, reference, options, threshold);
   } catch (error) {
     if (getOnUnavailable() === 'skip' && isAvailabilityFailure(error)) {
-      skipBecauseJudgeIsDown(state, error instanceof Error ? error.message : String(error));
+      skipBecauseJudgeIsDown(error instanceof Error ? error.message : String(error));
       return {
         // `.not` inverts `pass`. A negated outage must not look like a failed match.
         pass: !state.isNot,

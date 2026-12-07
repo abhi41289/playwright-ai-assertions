@@ -1,4 +1,4 @@
-import { JudgeHttpError, JudgeTransportError } from './http.js';
+import { isJudgeHttpError, isJudgeTransportError } from './http.js';
 import type { Judge, JudgeRequest, JudgeVerdict } from '../types.js';
 
 /** Thrown when the judge cannot produce a verdict after retries (network, timeout, 5xx, etc.). */
@@ -17,7 +17,7 @@ export class JudgeUnavailableError extends Error {
 const MAX_BACKOFF_MS = 30_000;
 
 function httpStatus(error: unknown): number | undefined {
-  if (error instanceof JudgeHttpError) return error.status;
+  if (isJudgeHttpError(error)) return error.status;
   const message = error instanceof Error ? error.message : String(error);
   // Only our own HTTP error prefix. A malformed model reply may mention "HTTP 400".
   const match = /judge returned HTTP (\d{3})\b/i.exec(message);
@@ -26,7 +26,7 @@ function httpStatus(error: unknown): number | undefined {
 
 export function isRetryableJudgeError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
-  if (/needs an API key|Unknown aiJudge provider|not pulled/i.test(message)) return false;
+  if (/needs an API key|Unknown aiJudge provider|not pulled|must be an absolute http/i.test(message)) return false;
 
   const status = httpStatus(error);
   if (status === 408 || status === 429) return true;
@@ -73,8 +73,8 @@ const TRANSPORT_CODES = new Set([
 
 export function isAvailabilityFailure(error: unknown): boolean {
   const root = error instanceof JudgeUnavailableError ? error.cause : error;
-  if (root instanceof JudgeTransportError) return true;
-  if (root instanceof JudgeHttpError) {
+  if (isJudgeTransportError(root)) return true;
+  if (isJudgeHttpError(root)) {
     return root.status === 408 || root.status === 429 || root.status >= 500;
   }
   if (isNativeTransportError(root)) return true;
@@ -92,7 +92,7 @@ function isNativeTransportError(error: unknown, depth = 0): boolean {
 }
 
 function retryAfterOf(error: unknown): number | undefined {
-  return error instanceof JudgeHttpError ? error.retryAfterMs : undefined;
+  return isJudgeHttpError(error) ? error.retryAfterMs : undefined;
 }
 
 /**
@@ -114,11 +114,14 @@ export function withRetries(
     async evaluate(request: JudgeRequest): Promise<JudgeVerdict> {
       const attempts = retries + 1;
       let lastError: unknown;
+      // A malformed reply followed by a 503 is not a pure outage: the judge did answer.
+      let nonOutage: unknown;
       for (let attempt = 1; attempt <= attempts; attempt++) {
         try {
           return await judge.evaluate(request);
         } catch (error) {
           lastError = error;
+          if (!isAvailabilityFailure(error)) nonOutage = error;
           if (attempt < attempts && isRetryableJudgeError(error)) {
             await sleep(backoffDelayMs(attempt, backoffMs, random, retryAfterOf(error)));
             continue;
@@ -126,10 +129,11 @@ export function withRetries(
           break;
         }
       }
-      const detail = lastError instanceof Error ? lastError.message : String(lastError);
+      const reported = nonOutage ?? lastError;
+      const detail = reported instanceof Error ? reported.message : String(reported);
       throw new JudgeUnavailableError(
         `Judge unavailable (${judge.id}) after ${attempts} attempt(s): ${detail}`,
-        { attempts, cause: lastError },
+        { attempts, cause: reported },
       );
     },
   };

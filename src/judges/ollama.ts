@@ -1,5 +1,5 @@
 import type { Judge, JudgeRequest, JudgeVerdict } from '../types.js';
-import { JudgeHttpError, JudgeTransportError, postJson } from './http.js';
+import { assertAbsoluteHttpUrl, JudgeHttpError, JudgeTransportError, postJson } from './http.js';
 import { buildUserPrompt, parseVerdict, PROMPT_VERSION, SYSTEM_PROMPT } from './prompt.js';
 
 export interface OllamaJudgeOptions {
@@ -26,6 +26,7 @@ export class OllamaJudge implements Judge {
   constructor(options: OllamaJudgeOptions = {}) {
     this.model = options.model ?? 'llama3.1:8b';
     this.baseUrl = trimSlash(options.baseUrl ?? process.env.OLLAMA_HOST ?? 'http://localhost:11434');
+    assertAbsoluteHttpUrl(this.baseUrl, 'Ollama baseUrl');
     this.timeout = options.requestTimeout ?? 60_000;
     this.id = `ollama:${this.model}`;
   }

@@ -134,6 +134,22 @@ describe('OpenAICompatibleJudge', () => {
     expect(verdict).toEqual({ score: 0.2, reasoning: 'different', usage: { inputTokens: 50, outputTokens: 9 } });
   });
 
+  it('rejects a base URL that is not absolute without calling the network', async () => {
+    const fetch = vi.fn(async () => {
+      throw new Error('fetch should not run');
+    });
+    vi.stubGlobal('fetch', fetch);
+    expect(() => new OpenAICompatibleJudge({ baseUrl: 'not a url', apiKey: 'test' })).toThrow(/absolute http/);
+    expect(fetch).not.toHaveBeenCalled();
+    let caught: unknown;
+    try {
+      new OpenAICompatibleJudge({ baseUrl: 'not a url', apiKey: 'test' });
+    } catch (error) {
+      caught = error;
+    }
+    expect(isAvailabilityFailure(caught)).toBe(false);
+  });
+
   it('fails on the public OpenAI host when OPENAI_API_KEY is missing', async () => {
     vi.stubEnv('OPENAI_API_KEY', '');
     vi.stubEnv('OPENAI_BASE_URL', 'http://api.openai.com.localhost:1234/v1');

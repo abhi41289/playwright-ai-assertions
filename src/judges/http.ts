@@ -1,8 +1,14 @@
+/** Shared across the ESM and CJS builds, which each have their own copy of these classes. */
+const transportBrand = Symbol.for('playwright-ai-assertions.JudgeTransportError');
+const httpBrand = Symbol.for('playwright-ai-assertions.JudgeHttpError');
+
 /**
  * The judge could not be reached (network, timeout, or a response body that never arrived).
  * Throw this from a custom judge so `onUnavailable: 'skip'` can tell an outage from a bad reply.
  */
 export class JudgeTransportError extends Error {
+  readonly [transportBrand] = true;
+
   constructor(message: string, options?: { cause?: unknown }) {
     super(message, options?.cause !== undefined ? { cause: options.cause } : undefined);
     this.name = 'JudgeTransportError';
@@ -11,6 +17,7 @@ export class JudgeTransportError extends Error {
 
 /** HTTP failure from a judge endpoint. Carries the status and an optional Retry-After delay. */
 export class JudgeHttpError extends Error {
+  readonly [httpBrand] = true;
   readonly status: number;
   readonly retryAfterMs?: number;
 
@@ -19,6 +26,31 @@ export class JudgeHttpError extends Error {
     this.name = 'JudgeHttpError';
     this.status = status;
     if (retryAfterMs !== undefined) this.retryAfterMs = retryAfterMs;
+  }
+}
+
+function hasBrand(error: unknown, brand: symbol): boolean {
+  return typeof error === 'object' && error !== null && (error as Record<symbol, unknown>)[brand] === true;
+}
+
+export function isJudgeTransportError(error: unknown): error is JudgeTransportError {
+  return error instanceof JudgeTransportError || hasBrand(error, transportBrand);
+}
+
+export function isJudgeHttpError(error: unknown): error is JudgeHttpError {
+  return error instanceof JudgeHttpError || hasBrand(error, httpBrand);
+}
+
+/** Rejects a missing scheme, a non-http(s) scheme, and a URL that cannot be parsed. */
+export function assertAbsoluteHttpUrl(url: string, label: string): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error(`${label} must be an absolute http(s) URL, got ${JSON.stringify(url)}.`);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`${label} must be an absolute http(s) URL, got ${JSON.stringify(url)}.`);
   }
 }
 
@@ -51,6 +83,9 @@ export async function postJson(
       signal: controller.signal,
     });
   } catch (error) {
+    if (isInvalidUrlError(error)) {
+      throw new Error(`${serviceName} judge URL must be an absolute http(s) URL, got ${JSON.stringify(url)}.`);
+    }
     const reason = controller.signal.aborted
       ? `timed out after ${timeoutMs} ms`
       : (error as Error).message;
@@ -86,4 +121,9 @@ export async function postJson(
   } catch {
     throw new Error(`${serviceName} judge returned a non-JSON response: ${text.slice(0, 300)}`);
   }
+}
+
+function isInvalidUrlError(error: unknown): boolean {
+  const coded = error as { code?: string; cause?: { code?: string } } | null;
+  return coded?.code === 'ERR_INVALID_URL' || coded?.cause?.code === 'ERR_INVALID_URL';
 }
