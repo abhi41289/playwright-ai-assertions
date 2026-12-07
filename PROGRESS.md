@@ -85,6 +85,7 @@ _Last updated: 7 Dec 2026._
 
 | Date | What happened |
 |---|---|
+| 7 Dec 2026 | `expect.configure({ soft: true })` and `base.extend(aiMatchers)` record soft mode on an outage. A stalled error body is still classified from its HTTP status. |
 | 7 Dec 2026 | Soft versus hard skip is recorded by the package `expect`, so a custom expect message cannot change it. A bad judge URL and a retry that already saw a malformed reply are not outages. |
 | 7 Dec 2026 | Outage detection uses `JudgeTransportError` and native fetch failures, including an unreadable response body. Soft versus hard skip follows that matcher's own title. |
 | 7 Dec 2026 | Skip-on-outage no longer hides a cache miss, a bad `samples` value, a negated soft check, or an earlier failure. The npm publish job receives the OIDC token only after the tag and tests pass. |

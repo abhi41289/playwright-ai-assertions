@@ -3,7 +3,8 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { configureJudge, expect, test } from '../src/index.js';
+import { expect as playwrightExpect } from '@playwright/test';
+import { aiMatchers, configureJudge, expect, test } from '../src/index.js';
 
 // Exercises the real Ollama judge code path end to end, against a local mock of Ollama's /api/chat.
 let server: Server;
@@ -175,6 +176,40 @@ test('a custom expect message on expect.soft does not record a failure', async (
   const info = test.info();
   const errorsBefore = info.errors.length;
   await expect.soft('anything', 'semantic check').not.toMatchMeaning('something else');
+  expect(info.errors.length).toBe(errorsBefore);
+  expect(info.status).toBe('skipped');
+});
+
+test('expect.configure({ soft: true }) does not record a failure on an outage', async () => {
+  configureJudge({
+    provider: 'ollama',
+    baseUrl: 'http://127.0.0.1:9',
+    cache: 'off',
+    requestTimeout: 100,
+    retries: 0,
+    onUnavailable: 'skip',
+  });
+  const info = test.info();
+  const errorsBefore = info.errors.length;
+  const softExpect = expect.configure({ soft: true });
+  await softExpect('anything', 'hard wording').toMatchMeaning('something else');
+  expect(info.errors.length).toBe(errorsBefore);
+  expect(info.status).toBe('skipped');
+});
+
+test('an expect extended with aiMatchers keeps expect.soft on an outage', async () => {
+  configureJudge({
+    provider: 'ollama',
+    baseUrl: 'http://127.0.0.1:9',
+    cache: 'off',
+    requestTimeout: 100,
+    retries: 0,
+    onUnavailable: 'skip',
+  });
+  const extended = playwrightExpect.extend(aiMatchers);
+  const info = test.info();
+  const errorsBefore = info.errors.length;
+  await extended.soft('anything', 'semantic check').toMatchMeaning('something else');
   expect(info.errors.length).toBe(errorsBefore);
   expect(info.status).toBe('skipped');
 });

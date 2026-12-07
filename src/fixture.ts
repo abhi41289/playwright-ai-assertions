@@ -65,11 +65,32 @@ function wrapExpect<T extends (...args: never[]) => object>(inner: T, soft: bool
         const extend = Reflect.get(inner, 'extend', receiver) as (matchers: object) => T;
         return (matchers: object) => wrapExpect(extend.call(inner, matchers), soft);
       }
+      if (prop === 'configure') {
+        const configure = Reflect.get(inner, 'configure', receiver) as (
+          configuration: { message?: string; timeout?: number; soft?: boolean },
+        ) => T;
+        return (configuration: { message?: string; timeout?: number; soft?: boolean }) =>
+          wrapExpect(configure.call(inner, configuration), configuration.soft ?? soft);
+      }
       const value = Reflect.get(inner, prop, receiver);
       return typeof value === 'function' ? value.bind(inner) : value;
     },
   });
 }
 
+function extendedExpectIncludesAiMatchers(matchers: object): boolean {
+  return Object.keys(matchers).some((key) => SOFT_AWARE_MATCHERS.has(key));
+}
+
+// `expect.extend` returns a new expect. Wrap that result so `base.extend(aiMatchers)`,
+// its `.soft`, and `.configure({ soft })` record the assertion mode. Playwright does not
+// pass the mode into a custom matcher.
+type MatcherMap = Parameters<typeof baseExpect.extend>[0];
+const playwrightExtend = baseExpect.extend.bind(baseExpect);
+baseExpect.extend = ((matchers: MatcherMap) => {
+  const extended = playwrightExtend(matchers);
+  return extendedExpectIncludesAiMatchers(matchers) ? wrapExpect(extended, false) : extended;
+}) as typeof baseExpect.extend;
+
 /** Playwright `expect` with semantic, safety and PII matchers (works with `expect.soft` too). */
-export const expect = wrapExpect(baseExpect.extend(aiMatchers), false);
+export const expect = baseExpect.extend(aiMatchers);

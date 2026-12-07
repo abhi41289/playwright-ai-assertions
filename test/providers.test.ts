@@ -60,6 +60,28 @@ describe('OllamaJudge', () => {
     );
   });
 
+  it('classifies a stalled 503 body from the status instead of waiting forever', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init: RequestInit) => {
+        const stream = new ReadableStream({
+          start(controller) {
+            const fail = () => controller.error(new Error('aborted'));
+            if (init.signal?.aborted) fail();
+            else init.signal?.addEventListener('abort', fail, { once: true });
+          },
+        });
+        return Promise.resolve(new Response(stream, { status: 503 }));
+      }),
+    );
+    const error = await new OllamaJudge({ baseUrl: 'http://127.0.0.1:11434', requestTimeout: 40 }).evaluate(request).then(
+      () => undefined,
+      (caught: unknown) => caught,
+    );
+    expect(isAvailabilityFailure(error)).toBe(true);
+    expect((error as Error).message).toMatch(/HTTP 503/);
+  });
+
   it('treats an unreadable success body as a transport failure and a 404 body as that status', async () => {
     const hang = (status: number) => ({
       ok: status >= 200 && status < 300,

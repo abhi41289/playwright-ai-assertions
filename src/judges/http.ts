@@ -74,52 +74,58 @@ export async function postJson(
 ): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  let response: Response;
   try {
-    response = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', ...headers },
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    });
-  } catch (error) {
-    if (isInvalidUrlError(error)) {
-      throw new Error(`${serviceName} judge URL must be an absolute http(s) URL, got ${JSON.stringify(url)}.`);
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...headers },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+    } catch (error) {
+      if (isInvalidUrlError(error)) {
+        throw new Error(`${serviceName} judge URL must be an absolute http(s) URL, got ${JSON.stringify(url)}.`);
+      }
+      const reason = controller.signal.aborted
+        ? `timed out after ${timeoutMs} ms`
+        : (error as Error).message;
+      throw new JudgeTransportError(`Could not reach the ${serviceName} judge at ${url}: ${reason}`, { cause: error });
     }
-    const reason = controller.signal.aborted
-      ? `timed out after ${timeoutMs} ms`
-      : (error as Error).message;
-    throw new JudgeTransportError(`Could not reach the ${serviceName} judge at ${url}: ${reason}`, { cause: error });
-  } finally {
-    clearTimeout(timer);
-  }
 
-  let text: string;
-  try {
-    text = await response.text();
-  } catch (error) {
-    // A 4xx with an unreadable body is still that status, not an outage.
-    if (!response.ok) {
-      throw new JudgeHttpError(
-        serviceName,
-        response.status,
-        'response body could not be read',
-        parseRetryAfter(response.headers.get('retry-after')),
+    // The status is known at the headers. Keep the same deadline for the body so a
+    // stalled 408, 429, or 5xx body still becomes an outage instead of hanging.
+    let text: string;
+    try {
+      text = await response.text();
+    } catch (error) {
+      const reason = controller.signal.aborted
+        ? `response body timed out after ${timeoutMs} ms`
+        : 'response body could not be read';
+      if (!response.ok) {
+        throw new JudgeHttpError(
+          serviceName,
+          response.status,
+          reason,
+          parseRetryAfter(response.headers.get('retry-after')),
+        );
+      }
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new JudgeTransportError(
+        `Could not reach the ${serviceName} judge at ${url}: ${reason} (${detail})`,
+        { cause: error },
       );
     }
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new JudgeTransportError(
-      `Could not reach the ${serviceName} judge at ${url}: response body could not be read (${reason})`,
-      { cause: error },
-    );
-  }
-  if (!response.ok) {
-    throw new JudgeHttpError(serviceName, response.status, text, parseRetryAfter(response.headers.get('retry-after')));
-  }
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error(`${serviceName} judge returned a non-JSON response: ${text.slice(0, 300)}`);
+    if (!response.ok) {
+      throw new JudgeHttpError(serviceName, response.status, text, parseRetryAfter(response.headers.get('retry-after')));
+    }
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new Error(`${serviceName} judge returned a non-JSON response: ${text.slice(0, 300)}`);
+    }
+  } finally {
+    clearTimeout(timer);
   }
 }
 

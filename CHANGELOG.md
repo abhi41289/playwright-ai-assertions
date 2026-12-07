@@ -14,7 +14,7 @@
 - `examples/basic` consumer smoke (ESM + CJS) and CI `consumer` job (R6)
 
 ### Fixed
-- `onUnavailable: 'skip'` follows `expect` versus `expect.soft` even when the assertion has a custom message. A judge URL that is not absolute, and a retry that already received a malformed reply, fail the test instead of skipping it
+- `onUnavailable: 'skip'` follows `expect` versus `expect.soft` even when the assertion has a custom message, including `expect.configure({ soft: true })` and `expect.extend(aiMatchers)`. A judge URL that is not absolute, and a retry that already received a malformed reply, fail the test instead of skipping it. A stalled 408, 429, or 5xx body still counts as an outage
 
 ### Changed
 - Package `exports` include dual `types` conditions for ESM and CJS (R3)
