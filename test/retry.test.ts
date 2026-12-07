@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FakeJudge } from '../src/judges/fake.js';
-import { JudgeUnavailableError, isRetryableJudgeError, withRetries } from '../src/judges/retry.js';
+import { JudgeHttpError } from '../src/judges/http.js';
+import { JudgeUnavailableError, backoffDelayMs, isRetryableJudgeError, withRetries } from '../src/judges/retry.js';
 import type { Judge, JudgeRequest } from '../src/types.js';
 
 const request: JudgeRequest = { task: 'meaning', actual: 'hi', reference: 'hello' };
@@ -12,10 +13,30 @@ describe('isRetryableJudgeError', () => {
     expect(isRetryableJudgeError(new Error('Ollama judge returned HTTP 404: model "x" not found'))).toBe(false);
   });
 
-  it('retries timeouts, 5xx and malformed replies', () => {
+  it('retries timeouts, 408, 429, 5xx and malformed replies', () => {
     expect(isRetryableJudgeError(new Error('Could not reach the Ollama judge: timed out after 20 ms'))).toBe(true);
+    expect(isRetryableJudgeError(new JudgeHttpError('Ollama', 408, 'timeout'))).toBe(true);
+    expect(isRetryableJudgeError(new JudgeHttpError('Ollama', 429, 'slow down'))).toBe(true);
     expect(isRetryableJudgeError(new Error('Ollama judge returned HTTP 503: busy'))).toBe(true);
     expect(isRetryableJudgeError(new Error('Judge did not return JSON. Raw reply: nope'))).toBe(true);
+  });
+
+  it('does not retry other 4xx responses', () => {
+    expect(isRetryableJudgeError(new JudgeHttpError('Ollama', 400, 'bad request'))).toBe(false);
+    expect(isRetryableJudgeError(new Error('OpenAI-compatible judge returned HTTP 404: missing route'))).toBe(false);
+  });
+});
+
+describe('backoffDelayMs', () => {
+  it('grows exponentially and adds jitter', () => {
+    expect(backoffDelayMs(1, 150, () => 0)).toBe(150);
+    expect(backoffDelayMs(2, 150, () => 0)).toBe(300);
+    expect(backoffDelayMs(3, 150, () => 0)).toBe(600);
+    expect(backoffDelayMs(1, 150, () => 0.5)).toBe(225);
+  });
+
+  it('honours Retry-After over the computed delay', () => {
+    expect(backoffDelayMs(3, 150, () => 0, 5_000)).toBe(5_000);
   });
 });
 
@@ -66,6 +87,39 @@ describe('withRetries', () => {
     const wrapped = withRetries({ id: 'anthropic:x', evaluate }, 3, 1);
     await expect(wrapped.evaluate(request)).rejects.toBeInstanceOf(JudgeUnavailableError);
     expect(evaluate).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits out Retry-After before the next attempt', async () => {
+    vi.useFakeTimers();
+    try {
+      const evaluate = vi
+        .fn()
+        .mockRejectedValueOnce(new JudgeHttpError('Ollama', 429, 'slow down', 250))
+        .mockResolvedValueOnce({ score: 1, reasoning: 'ok' });
+      const pending = withRetries({ id: 'limited', evaluate }, 1, 10_000, () => 0).evaluate(request);
+      await vi.advanceTimersByTimeAsync(249);
+      expect(evaluate).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(pending).resolves.toEqual({ score: 1, reasoning: 'ok' });
+      expect(evaluate).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('waits for Retry-After and then succeeds', async () => {
+    let attempts = 0;
+    const limited: Judge = {
+      id: 'limited',
+      async evaluate() {
+        attempts++;
+        if (attempts === 1) throw new JudgeHttpError('OpenAI-compatible', 429, 'slow down', 0);
+        return { score: 1, reasoning: 'after retry-after' };
+      },
+    };
+    const wrapped = withRetries(limited, 1, 10_000, () => 0);
+    await expect(wrapped.evaluate(request)).resolves.toEqual({ score: 1, reasoning: 'after retry-after' });
+    expect(attempts).toBe(2);
   });
 
   it('preserves promptVersion on the wrapped judge', () => {

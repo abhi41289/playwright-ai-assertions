@@ -1,6 +1,7 @@
-import type { ExpectMatcherState, Locator, MatcherReturnType } from '@playwright/test';
+import { test, type ExpectMatcherState, type Locator, type MatcherReturnType } from '@playwright/test';
 import { judgeWithCache } from '../cache.js';
-import { getCacheDir, getCacheMode, getJudge, getThreshold } from '../config.js';
+import { getCacheDir, getCacheMode, getJudge, getOnUnavailable, getThreshold } from '../config.js';
+import { JudgeUnavailableError } from '../judges/retry.js';
 import { attachToReport } from '../report.js';
 import { resolveText, truncate } from '../text.js';
 import type { CacheMode, Judge, JudgeRequest, JudgeTask, JudgeVerdict, SemanticMatcherOptions } from '../types.js';
@@ -174,7 +175,15 @@ async function runSemantic(
     timeout: options.timeout ?? state.timeout,
   });
   const judge = options.judge ?? getJudge();
-  const sampled = await evaluateWithSamples(judge, task, actual, reference, options, threshold);
+  let sampled: SampledVerdict;
+  try {
+    sampled = await evaluateWithSamples(judge, task, actual, reference, options, threshold);
+  } catch (error) {
+    if (getOnUnavailable() === 'skip' && error instanceof JudgeUnavailableError) {
+      test.skip(true, error.message);
+    }
+    throw error;
+  }
 
   const majority = sampled.samples > 1;
   const pass = majority ? sampled.passRate > 0.5 : sampled.verdict.score >= threshold;

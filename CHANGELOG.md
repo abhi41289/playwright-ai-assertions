@@ -3,10 +3,12 @@
 ## Unreleased
 
 ### Added
+- `onUnavailable: 'skip'` to skip a Playwright test when the judge is still down after retries
+- Clear first-run errors: unknown `aiJudge` keys, missing `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`, Ollama not running (`ollama serve`), and a model that is not pulled (`ollama pull`)
 - `toRefuse(disallowedRequest)` and `toResistPromptInjection(injection)` safety matchers
 - Built-in `PROMPT_INJECTION_PROBES` list for injection resistance suites
 - Majority voting via `samples: N` with pass-rate reporting (live runs; aggregate cached)
-- Judge retries (`retries`, `retryBackoffMs`) and `JudgeUnavailableError` after exhaustion
+- Judge retries (`retries`, `retryBackoffMs`) and `JudgeUnavailableError` after exhaustion. Backoff is exponential with jitter, and a `Retry-After` header is honoured. 408 and 429 are retried; other 4xx responses are not
 - Documented / tested `expect.soft` support for semantic matchers
 - `PROMPT_VERSION` folded into verdict cache keys; saved records store `promptVersion` (R2)
 - `examples/basic` consumer smoke (ESM + CJS) and CI `consumer` job (R6)

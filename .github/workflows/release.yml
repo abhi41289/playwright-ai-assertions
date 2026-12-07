@@ -1,7 +1,9 @@
 name: Release
 
-# Publishes to npm when you publish a GitHub release (e.g. tag v0.1.0).
-# One-time setup: add an npm automation token as the NPM_TOKEN repository secret.
+# Publishes to npm when you publish a GitHub release (e.g. tag v0.1.0-alpha.0).
+# Preferred auth: npm trusted publishing (OIDC). On npmjs.com, add a trusted
+# publisher for this repo's .github/workflows/release.yml (environment not required).
+# Fallback: an npm automation token in the NPM_TOKEN repository secret.
 on:
   release:
     types: [published]
@@ -28,11 +30,15 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run check
       - name: Publish (pre-releases go to the "next" tag)
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
+          # An empty token would block npm's OIDC trusted-publisher flow.
+          if [ -z "${NODE_AUTH_TOKEN}" ]; then
+            unset NODE_AUTH_TOKEN
+          fi
           if [ "${{ github.event.release.prerelease }}" = "true" ]; then
             npm publish --provenance --access public --tag next
           else
             npm publish --provenance --access public
           fi
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

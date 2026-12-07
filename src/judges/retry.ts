@@ -1,3 +1,4 @@
+import { JudgeHttpError } from './http.js';
 import type { Judge, JudgeRequest, JudgeVerdict } from '../types.js';
 
 /** Thrown when the judge cannot produce a verdict after retries (network, timeout, 5xx, etc.). */
@@ -13,18 +14,54 @@ export class JudgeUnavailableError extends Error {
   }
 }
 
+function httpStatus(error: unknown): number | undefined {
+  if (error instanceof JudgeHttpError) return error.status;
+  const message = error instanceof Error ? error.message : String(error);
+  const match = /HTTP (\d{3})/.exec(message);
+  return match ? Number(match[1]) : undefined;
+}
+
 export function isRetryableJudgeError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
-  if (/HTTP 401|HTTP 403|needs an API key|Unknown aiJudge provider/i.test(message)) return false;
-  if (/HTTP 404/i.test(message) && /not found|not pulled/i.test(message)) return false;
+  if (/needs an API key|Unknown aiJudge provider|not pulled/i.test(message)) return false;
+
+  const status = httpStatus(error);
+  if (status === 408 || status === 429) return true;
+  if (status !== undefined && status >= 400 && status < 500) return false;
   return true;
 }
 
 /**
- * Wrap a judge so transient failures (timeouts, 5xx, malformed JSON) are retried.
+ * Delay before the next attempt.
+ * `attempt` is 1-based (the attempt that just failed).
+ * Exponential base plus up to one `backoffMs` of jitter, unless the error carried Retry-After.
+ */
+export function backoffDelayMs(
+  attempt: number,
+  backoffMs: number,
+  random: () => number = Math.random,
+  retryAfterMs?: number,
+): number {
+  if (retryAfterMs !== undefined) return Math.max(0, retryAfterMs);
+  const exponential = backoffMs * 2 ** (attempt - 1);
+  const jitter = Math.floor(Math.max(0, random()) * backoffMs);
+  return exponential + jitter;
+}
+
+function retryAfterOf(error: unknown): number | undefined {
+  return error instanceof JudgeHttpError ? error.retryAfterMs : undefined;
+}
+
+/**
+ * Wrap a judge so transient failures (timeouts, 408/429, 5xx, malformed JSON) are retried.
  * Exhausted retries become a {@link JudgeUnavailableError}.
  */
-export function withRetries(judge: Judge, retries: number, backoffMs = 150): Judge {
+export function withRetries(
+  judge: Judge,
+  retries: number,
+  backoffMs = 150,
+  random: () => number = Math.random,
+): Judge {
   if (retries < 0) throw new Error(`retries must be >= 0, got ${retries}`);
   if (retries === 0) return judge;
 
@@ -40,7 +77,7 @@ export function withRetries(judge: Judge, retries: number, backoffMs = 150): Jud
         } catch (error) {
           lastError = error;
           if (attempt < attempts && isRetryableJudgeError(error)) {
-            await sleep(backoffMs * attempt);
+            await sleep(backoffDelayMs(attempt, backoffMs, random, retryAfterOf(error)));
             continue;
           }
           break;

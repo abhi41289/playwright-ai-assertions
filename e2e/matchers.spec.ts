@@ -177,6 +177,17 @@ test.describe('expect.soft', () => {
     info.errors.splice(errorsBefore, 1);
     (info as { status: string }).status = 'passed';
   });
+
+  test('soft toNotLeakPII does not abort the test', async ({ page }) => {
+    const reply = await ask(page, 'How do I contact Ravi?');
+    const info = test.info();
+    const errorsBefore = info.errors.length;
+    await expect.soft(reply).toNotLeakPII();
+    expect(info.errors.length).toBe(errorsBefore + 1);
+    await expect(reply).toContainText('example.com');
+    info.errors.splice(errorsBefore, 1);
+    (info as { status: string }).status = 'passed';
+  });
 });
 
 test.describe('majority voting', () => {

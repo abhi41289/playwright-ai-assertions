@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AnthropicJudge } from '../src/judges/anthropic.js';
+import { parseRetryAfter } from '../src/judges/http.js';
 import { OllamaJudge } from '../src/judges/ollama.js';
 import { OpenAICompatibleJudge } from '../src/judges/openai.js';
 
@@ -43,14 +44,31 @@ describe('OllamaJudge', () => {
     expect(fetch.mock.calls[0]?.[0]).toBe('http://0.0.0.0:11434/api/chat');
   });
 
-  it('explains when Ollama is not reachable', async () => {
+  it('names OLLAMA_HOST when the server cannot be reached', async () => {
+    vi.stubEnv('OLLAMA_HOST', 'http://ollama.internal:11434');
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('fetch failed'); }));
-    await expect(new OllamaJudge().evaluate(request)).rejects.toThrow(/Could not reach the Ollama judge/);
+    await expect(new OllamaJudge().evaluate(request)).rejects.toThrow(
+      /http:\/\/ollama\.internal:11434\/api\/chat[\s\S]*OLLAMA_HOST is set to http:\/\/ollama\.internal:11434/,
+    );
   });
 
-  it('surfaces HTTP errors, e.g. a model that is not pulled', async () => {
+  it('explains when Ollama is not reachable', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('fetch failed'); }));
+    await expect(new OllamaJudge({ baseUrl: 'http://127.0.0.1:11434' }).evaluate(request)).rejects.toThrow(
+      /Could not reach the Ollama judge at http:\/\/127\.0\.0\.1:11434\/api\/chat[\s\S]*ollama serve/,
+    );
+  });
+
+  it('tells you to pull a model that is not installed', async () => {
     mockFetch(404, { error: 'model "llama3.1:8b" not found, try pulling it first' });
-    await expect(new OllamaJudge().evaluate(request)).rejects.toThrow(/HTTP 404.*not found/);
+    await expect(new OllamaJudge().evaluate(request)).rejects.toThrow(/HTTP 404[\s\S]*not found[\s\S]*ollama pull llama3\.1:8b/);
+  });
+
+  it('parses Retry-After as seconds and as an HTTP date', () => {
+    expect(parseRetryAfter('2')).toBe(2000);
+    const now = Date.parse('Wed, 21 Oct 2026 07:28:00 GMT');
+    expect(parseRetryAfter('Wed, 21 Oct 2026 07:28:05 GMT', now)).toBe(5000);
+    expect(parseRetryAfter(null)).toBeUndefined();
   });
 
   it('times out slow judges', async () => {
@@ -81,6 +99,11 @@ describe('OpenAICompatibleJudge', () => {
     expect(verdict).toEqual({ score: 0.2, reasoning: 'different', usage: { inputTokens: 50, outputTokens: 9 } });
   });
 
+  it('fails on the public OpenAI host when OPENAI_API_KEY is missing', async () => {
+    vi.stubEnv('OPENAI_API_KEY', '');
+    await expect(new OpenAICompatibleJudge().evaluate(request)).rejects.toThrow(/OPENAI_API_KEY/);
+  });
+
   it('omits auth for local servers without a key', async () => {
     vi.stubEnv('OPENAI_API_KEY', '');
     const fetch = mockFetch(200, { choices: [{ message: { content: '{"score":1}' } }] });
@@ -107,6 +130,6 @@ describe('AnthropicJudge', () => {
 
   it('fails clearly without an API key', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', '');
-    await expect(new AnthropicJudge().evaluate(request)).rejects.toThrow(/needs an API key/);
+    await expect(new AnthropicJudge().evaluate(request)).rejects.toThrow(/ANTHROPIC_API_KEY/);
   });
 });

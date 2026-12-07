@@ -10,7 +10,8 @@ Thanks for your interest! The project is pre-alpha, so the most useful contribut
 
 ```bash
 npm install
-npm run check   # typecheck, unit tests, build
+npx playwright install chromium
+npm run check   # typecheck, unit tests, e2e tests and the build
 ```
 
 - TypeScript strict mode; no `any` without a comment explaining why.

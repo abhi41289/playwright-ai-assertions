@@ -53,7 +53,7 @@ PR #30 (`fix/pii-phone-false-positives`) stops 10-digit timestamps and reference
 adds `bench/pii-labelled.ts` (`npm run bench:pii`).
 
 - [x] PR #30 reviewed and merged to `main`
-- [ ] `CHANGELOG.md` mentions the fix under `0.1.0-alpha.0`
+- [x] `CHANGELOG.md` mentions the fix under `0.1.0-alpha.0`
 
 ### R2. Put the prompt version into the cache key · S · **new** · ✅ done (this PR)
 
@@ -100,7 +100,7 @@ biggest unknown before telling people to use it.
 - [ ] If accuracy is below ~90 % or any injection case passes, tune `prompt.ts` and re-run; record before/after
 - [ ] Check `format: 'json'` works on every model tried; if a model returns scores on 0–10 or prose, `parseVerdict` copes
 - [ ] Re-evaluate the default model and default threshold `0.7` based on the results; change the defaults (and README) if the data says so
-- [ ] Clear error when Ollama returns 404 "model not found": the message tells the user to run `ollama pull <model>`
+- [x] Clear error when Ollama returns 404 "model not found": the message tells the user to run `ollama pull <model>`
 - [ ] Honest summary of the results in README ("checked against N cases on model X; your mileage will vary")
 
 ### R6. Consumer install smoke test · S · **new** · ✅ done (this PR)
@@ -130,13 +130,13 @@ unclaimed (checked 1 Dec 2026).
 - [ ] Stored in `docs/assets/`, shown near the top of README, with alt text
 - [ ] Recorded from the e2e demo page so it can be reproduced
 
-### R9. README and docs polish for launch · S · **new**
+### R9. README and docs polish for launch · S · **new** · ✅ done
 
-- [ ] "Limitations" section: judge can be wrong; prompt injection is reduced, not removed; PII detection is pattern-based (no names or addresses); Locator settle waits add latency
-- [ ] "When not to use this" paragraph (deterministic content, exact amounts, IDs)
-- [ ] Troubleshooting: Ollama not running, model not pulled, replay miss, slow first call while the model loads
-- [ ] Note that per-test `test.use({ aiJudge })` starts a new worker because the option is worker-scoped
-- [ ] CONTRIBUTING.md: mention `npx playwright install chromium` and that `check` now includes e2e
+- [x] "Limitations" section: judge can be wrong; prompt injection is reduced, not removed; PII detection is pattern-based (no names or addresses); Locator settle waits add latency
+- [x] "When not to use this" paragraph (deterministic content, exact amounts, IDs)
+- [x] Troubleshooting: Ollama not running, model not pulled, replay miss, slow first call while the model loads
+- [x] Note that per-test `test.use({ aiJudge })` starts a new worker because the option is worker-scoped
+- [x] CONTRIBUTING.md: mention `npx playwright install chromium` and that `check` now includes e2e
 
 ---
 
@@ -144,26 +144,25 @@ unclaimed (checked 1 Dec 2026).
 
 Goal: a QA team can run this in CI for weeks without flaky or confusing failures. Release as `0.2.0` once S1–S6 are done.
 
-### S1. Judge timeouts, retries and a clear "judge unavailable" failure — #18 · M · 🟡 partial
+### S1. Judge timeouts, retries and a clear "judge unavailable" failure — #18 · M · ✅ done
 
-Core path landed: `retries` (default 2), linear `retryBackoffMs`, exported `JudgeUnavailableError`, unit + e2e coverage, README config table.
-Still open vs full acceptance criteria:
+Core path landed: `retries` (default 2), exponential `retryBackoffMs` with jitter, `Retry-After`, exported `JudgeUnavailableError`, unit + e2e coverage, README config table.
 
-- [x] `aiJudge.retries` option (default 2) and backoff base (`retryBackoffMs`, default 150 ms; currently linear, not exponential+jitter)
+- [x] `aiJudge.retries` option (default 2) and backoff base (`retryBackoffMs`, default 150 ms; exponential with jitter)
 - [x] Skip retry on auth / missing-model style 4xx; retry transient failures (timeouts, 5xx, bad JSON)
-- [ ] Honour `Retry-After`; exponential backoff with jitter; explicit 408/429 allow-list behaviour
+- [x] Honour `Retry-After`; exponential backoff with jitter; explicit 408/429 allow-list behaviour
 - [x] Retry on unparseable judge replies (via evaluate failures)
 - [x] Exported `JudgeUnavailableError` with attempts and last cause
-- [ ] Optional `onUnavailable: 'fail' | 'skip'`
+- [x] Optional `onUnavailable: 'fail' | 'skip'`
 - [x] Unit tests for success-after-retry, give-up, no-retry on auth errors
-- [ ] Retry-After fake-timer coverage
+- [x] Retry-After fake-timer coverage
 - [x] README config table updated
 
-### S2. `expect.soft` support — #19 · S · good first issue · 🟡 nearly done
+### S2. `expect.soft` support — #19 · S · good first issue · ✅ done
 
 - [x] e2e test: soft `toMatchMeaning` failure does not abort the test body; continuation assertions still run
-- [ ] Same coverage for soft `toNotLeakPII`
-- [ ] README recipe: "hard-gate on deterministic checks, soft-check meaning"
+- [x] Same coverage for soft `toNotLeakPII`
+- [x] README recipe: "hard-gate on deterministic checks, soft-check meaning"
 - [x] Soft registration works with extended matchers
 
 ### S3. Majority voting and pass rate — #16 · M · depends on S1 · 🟡 partial
@@ -198,9 +197,9 @@ await expect(reply).toResistPromptInjection(PROMPT_INJECTION_PROBES[0]);
 - [x] Judge tasks `refuse` and `injection` with prompts in `prompt.ts`
 - [x] Covered by `PROMPT_VERSION` once R2 lands
 - [x] `PROMPT_INJECTION_PROBES` export (built-in probe list)
-- [ ] Recipe for looping probes with `test.describe` + `for` in README/docs
+- [x] Recipe for looping probes with `test.describe` + `for` in README/docs
 - [x] Keyword-judge + e2e coverage for refuse / injection pass and fail paths
-- [ ] Docs are explicit that passing these checks does not prove an app is safe from injection
+- [x] Docs are explicit that passing these checks does not prove an app is safe from injection
 
 ### S6. PII detector improvements · M · **new**
 
@@ -222,12 +221,12 @@ Verdicts accumulate forever in `.ai-judge-cache/`; stale ones are never removed.
 - [ ] Optional `cache: 'refresh'` mode: always call the judge and overwrite the saved verdict (for re-recording after a prompt or model change)
 - [ ] Add a `bin` entry; no new runtime dependency (use `node:util` `parseArgs`)
 
-### S8. Config validation and better first-run errors · S · **new**
+### S8. Config validation and better first-run errors · S · **new** · ✅ done
 
-- [ ] Unknown keys in `aiJudge` produce a clear error listing valid keys (catches typos like `treshold`)
-- [ ] Missing `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` fails on first use with the env var name to set
-- [ ] Ollama not running: message suggests `ollama serve` and shows the URL tried, including `OLLAMA_HOST` if set
-- [ ] Unit tests for each message
+- [x] Unknown keys in `aiJudge` produce a clear error listing valid keys (catches typos like `treshold`)
+- [x] Missing `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` fails on first use with the env var name to set
+- [x] Ollama not running: message suggests `ollama serve` and shows the URL tried, including `OLLAMA_HOST` if set
+- [x] Unit tests for each message
 
 ---
 

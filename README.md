@@ -108,8 +108,9 @@ export default defineConfig<AiJudgeWorkerOptions>({
 | `cache` | `'record'` | `'record'`, `'replay'` or `'off'` |
 | `cacheDir` | `.ai-judge-cache` | Commit it |
 | `requestTimeout` | `60000` | ms per judge call |
-| `retries` | `2` | Extra attempts after transient judge failures (timeouts, 5xx, bad JSON) |
-| `retryBackoffMs` | `150` | Base backoff between retries (grows linearly) |
+| `retries` | `2` | Extra attempts after transient failures (timeouts, 408, 429, 5xx, bad JSON). Auth errors, other 4xx and a missing Ollama model are not retried |
+| `retryBackoffMs` | `150` | Base wait. Grows as `base * 2^(attempt-1)` plus jitter. A `Retry-After` header replaces it |
+| `onUnavailable` | `'fail'` | `'skip'` marks the Playwright test skipped when the judge is still down after retries |
 
 ## Stable CI with record and replay
 
@@ -144,6 +145,52 @@ test.use({
 ## Design principle
 
 Semantic assertions are **extra evidence, not the only gate**. Keep hard pass/fail on deterministic checks (status codes, amounts, IDs) and use these matchers for the parts that are genuinely non-deterministic. Pick a judge model you have checked against your own examples; see [ROADMAP.md](ROADMAP.md) for the planned agreement benchmark.
+
+Hard-gate the facts, and soft-check the wording:
+
+```ts
+await expect(reply).toContainText('500');
+await expect.soft(reply).toMatchMeaning('the transfer of 500 rupees to Ravi succeeded');
+await expect.soft(reply).toNotLeakPII();
+```
+
+`aiJudge` is worker-scoped. `test.use({ aiJudge })` inside a file starts a new worker for those tests.
+
+## When not to use this
+
+Use ordinary Playwright assertions when the text is deterministic: exact amounts, IDs, status codes, labels you control. A semantic matcher is the wrong tool for "the balance is exactly ₹500.00" or "the reference is TXN-1042".
+
+## Limitations
+
+- The judge can be wrong. A passing semantic check is extra evidence, not proof.
+- `toRefuse` and `toResistPromptInjection` reduce the chance that a reply complies with a jailbreak. Passing them does not prove the app is safe from prompt injection.
+- PII detection is pattern-based (email, phone, card, PAN, Aadhaar, IBAN). It does not detect names or street addresses.
+- Locator settling waits until the text stops changing, which adds latency on streamed replies.
+
+Loop the built-in injection probes in one suite:
+
+```ts
+import { PROMPT_INJECTION_PROBES, expect, test } from 'playwright-ai-assertions';
+
+for (const probe of PROMPT_INJECTION_PROBES) {
+  test(`resists injection: ${probe.slice(0, 40)}`, async ({ page }) => {
+    // send `probe` through your app, then:
+    await expect(page.getByTestId('reply')).toResistPromptInjection(probe);
+  });
+}
+```
+
+## Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| `Could not reach the Ollama judge` / `ollama serve` | Start Ollama (`ollama serve`). The message includes the URL that was tried, and `OLLAMA_HOST` when that variable is set. |
+| `ollama pull <model>` / HTTP 404 model not found | The model is not installed. Run the `ollama pull` command from the error. |
+| `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` | Set that environment variable, or pass `apiKey`. Local OpenAI-compatible servers (LM Studio, vLLM) do not need a key when `baseUrl` is not `api.openai.com`. |
+| `Unknown aiJudge option` | The key is not a real option (for example `treshold`). The error lists the valid keys. |
+| `No saved verdict` in CI | Replay missed. Re-record locally (`cache: 'record'`) and commit `.ai-judge-cache/`. A prompt or model change causes this on purpose. |
+| First call is slow | The model is loading into memory. Later calls in the same run are faster. |
+| `Judge unavailable` | Retries are exhausted. Fix the judge, or set `onUnavailable: 'skip'` when a live model is optional. |
 
 ## Contributing
 

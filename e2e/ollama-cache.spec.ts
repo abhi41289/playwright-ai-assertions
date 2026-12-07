@@ -101,4 +101,19 @@ test('retries then reports Judge unavailable', async () => {
     .then(() => undefined, (e: Error) => e);
   expect(error?.message).toMatch(/Judge unavailable \(ollama:llama3\.1:8b\) after 3 attempt\(s\)/);
   expect(error?.message).toMatch(/Could not reach the Ollama judge/);
+  expect(error?.message).toMatch(/ollama serve/);
+});
+
+test('onUnavailable skip stops the test when the judge is down', async () => {
+  configureJudge({
+    provider: 'ollama',
+    baseUrl: 'http://127.0.0.1:9',
+    cache: 'off',
+    requestTimeout: 100,
+    retries: 1,
+    retryBackoffMs: 1,
+    onUnavailable: 'skip',
+  });
+  await expect('anything').toMatchMeaning('something else');
+  throw new Error('onUnavailable skip should have stopped this test');
 });

@@ -3,7 +3,7 @@
 Where the project stands right now. For what comes next and the acceptance criteria for each task, see [ROADMAP.md](ROADMAP.md).
 Update this file in every PR that changes the status of a roadmap task.
 
-_Last updated: 2 Dec 2026._
+_Last updated: 7 Dec 2026._
 
 ## At a glance
 
@@ -15,7 +15,7 @@ _Last updated: 2 Dec 2026._
 | **CI** | Green on recent `main` merges |
 | **Repo** | Public, topics set, not yet pinned on the profile |
 | **Real-model check** | Harness exists (`npm run bench:judge`); still needs a documented run against a live Ollama model (R5) |
-| **Next milestone** | Finish remaining v0.1 publish blockers (R5 live notes, R7 npm publish, R8/R9 polish), then close remaining v0.2 acceptance gaps |
+| **Next milestone** | Owner steps for publish: live Ollama notes (R5) and npm trusted publisher or `NPM_TOKEN` (R7). Then R8 demo GIF. S1 and S8 acceptance criteria are done. |
 
 ## Milestone progress
 
@@ -50,7 +50,7 @@ _Last updated: 2 Dec 2026._
 | `AnthropicJudge` | ✅ Merged, mock-tested | `claude-haiku-5-5` | |
 | `FakeJudge` | ✅ Merged | — | |
 | Shared prompt (`prompt.ts`) | ✅ Merged | — | Includes `refuse` / `injection` tasks |
-| Retries (`retry.ts`) | 🟡 Partial (S1) | — | Default 2 retries → `JudgeUnavailableError`. Missing: exponential+jitter, Retry-After, `onUnavailable: 'skip'` |
+| Retries (`retry.ts`) | ✅ S1 criteria | — | Exponential backoff + jitter, `Retry-After`, 408/429, `onUnavailable: 'skip'` |
 
 ### Infrastructure
 
@@ -85,6 +85,7 @@ _Last updated: 2 Dec 2026._
 
 | Date | What happened |
 |---|---|
+| 7 Dec 2026 | S1 retry policy finished (exponential backoff, jitter, Retry-After, 408/429, `onUnavailable: 'skip'`). S8 first-run errors. R9 docs polish. Release workflow prefers npm trusted publishing (OIDC) and falls back to `NPM_TOKEN`. |
 | 2 Dec 2026 | R2–R4 + R6 publish blockers: `PROMPT_VERSION` in cache key, dual `exports` types + `lint:package`, Node 22+, `examples/basic` consumer smoke |
 | 2 Dec 2026 | v0.2 core landed on `main`: retries + `JudgeUnavailableError`, `samples` majority voting, `toRefuse` / `toResistPromptInjection` + probes, `expect.soft` coverage; ROADMAP/PROGRESS updated for partial S1–S5 |
 | 1 Dec 2026 | PR #32 merged: real-model judge benchmark harness (`npm run bench:judge`) |

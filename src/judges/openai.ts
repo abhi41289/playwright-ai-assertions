@@ -34,6 +34,10 @@ export class OpenAICompatibleJudge implements Judge {
   }
 
   async evaluate(request: JudgeRequest): Promise<JudgeVerdict> {
+    const hostedByOpenAi = /\/\/api\.openai\.com\b/.test(this.baseUrl);
+    if (!this.apiKey && hostedByOpenAi) {
+      throw new Error('OpenAI-compatible judge needs an API key: set OPENAI_API_KEY or pass apiKey.');
+    }
     const headers: Record<string, string> = {};
     if (this.apiKey) headers.authorization = `Bearer ${this.apiKey}`;
 
