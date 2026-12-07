@@ -36,7 +36,8 @@ jobs:
         with:
           name: package-dist
           path: dist
-          retention-days: 1
+          # A publish-only rerun needs this artifact. After it expires, rerun check as well.
+          retention-days: 7
 
   publish:
     needs: check

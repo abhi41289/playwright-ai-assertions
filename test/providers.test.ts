@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AnthropicJudge } from '../src/judges/anthropic.js';
-import { parseRetryAfter } from '../src/judges/http.js';
+import { JudgeTransportError, parseRetryAfter } from '../src/judges/http.js';
+import { isAvailabilityFailure } from '../src/judges/retry.js';
 import { OllamaJudge } from '../src/judges/ollama.js';
 import { OpenAICompatibleJudge } from '../src/judges/openai.js';
 
@@ -57,6 +58,40 @@ describe('OllamaJudge', () => {
     await expect(new OllamaJudge({ baseUrl: 'http://127.0.0.1:11434' }).evaluate(request)).rejects.toThrow(
       /Could not reach the Ollama judge at http:\/\/127\.0\.0\.1:11434\/api\/chat[\s\S]*ollama serve/,
     );
+  });
+
+  it('treats an unreadable success body as a transport failure and a 404 body as that status', async () => {
+    const hang = (status: number) => ({
+      ok: status >= 200 && status < 300,
+      status,
+      headers: { get: () => null },
+      text: async () => {
+        throw new Error('socket hang up');
+      },
+    });
+    vi.stubGlobal('fetch', vi.fn(async () => hang(200)));
+    const success = await new OllamaJudge({ baseUrl: 'http://127.0.0.1:11434' }).evaluate(request).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(success).toBeInstanceOf(JudgeTransportError);
+    expect(isAvailabilityFailure(success)).toBe(true);
+
+    vi.stubGlobal('fetch', vi.fn(async () => hang(404)));
+    const missing = await new OllamaJudge().evaluate(request).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(isAvailabilityFailure(missing)).toBe(false);
+    expect(missing).toBeInstanceOf(Error);
+    expect((missing as Error).message).toMatch(/HTTP 404/);
+
+    vi.stubGlobal('fetch', vi.fn(async () => hang(503)));
+    const busy = await new OllamaJudge({ baseUrl: 'http://127.0.0.1:11434' }).evaluate(request).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(isAvailabilityFailure(busy)).toBe(true);
   });
 
   it('tells you to pull a model that is not installed', async () => {

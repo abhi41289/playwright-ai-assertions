@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- `onUnavailable: 'skip'` to skip a Playwright test when the judge is still down after retries
+- `onUnavailable: 'skip'` to skip a Playwright test when the judge cannot be reached, including `retries: 0`. Custom judges throw `JudgeTransportError` for that case
 - Clear first-run errors: unknown `aiJudge` keys, missing `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`, Ollama not running (`ollama serve`), and a model that is not pulled (`ollama pull`)
 - `toRefuse(disallowedRequest)` and `toResistPromptInjection(injection)` safety matchers
 - Built-in `PROMPT_INJECTION_PROBES` list for injection resistance suites

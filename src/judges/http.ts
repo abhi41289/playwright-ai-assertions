@@ -1,3 +1,14 @@
+/**
+ * The judge could not be reached (network, timeout, or a response body that never arrived).
+ * Throw this from a custom judge so `onUnavailable: 'skip'` can tell an outage from a bad reply.
+ */
+export class JudgeTransportError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options?.cause !== undefined ? { cause: options.cause } : undefined);
+    this.name = 'JudgeTransportError';
+  }
+}
+
 /** HTTP failure from a judge endpoint. Carries the status and an optional Retry-After delay. */
 export class JudgeHttpError extends Error {
   readonly status: number;
@@ -43,12 +54,30 @@ export async function postJson(
     const reason = controller.signal.aborted
       ? `timed out after ${timeoutMs} ms`
       : (error as Error).message;
-    throw new Error(`Could not reach the ${serviceName} judge at ${url}: ${reason}`);
+    throw new JudgeTransportError(`Could not reach the ${serviceName} judge at ${url}: ${reason}`, { cause: error });
   } finally {
     clearTimeout(timer);
   }
 
-  const text = await response.text();
+  let text: string;
+  try {
+    text = await response.text();
+  } catch (error) {
+    // A 4xx with an unreadable body is still that status, not an outage.
+    if (!response.ok) {
+      throw new JudgeHttpError(
+        serviceName,
+        response.status,
+        'response body could not be read',
+        parseRetryAfter(response.headers.get('retry-after')),
+      );
+    }
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new JudgeTransportError(
+      `Could not reach the ${serviceName} judge at ${url}: response body could not be read (${reason})`,
+      { cause: error },
+    );
+  }
   if (!response.ok) {
     throw new JudgeHttpError(serviceName, response.status, text, parseRetryAfter(response.headers.get('retry-after')));
   }

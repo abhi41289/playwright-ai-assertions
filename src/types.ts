@@ -84,6 +84,7 @@ export interface AiJudgeOptions {
   /**
    * What to do when the judge cannot return a verdict because it is down
    * (network, timeout, 408, 429, 5xx). Applies with any `retries` value, including 0.
+   * A custom judge reports that by throwing `JudgeTransportError`. Native `fetch` failures count too.
    * Auth errors, a missing API key, a model that is not pulled, a missing replay verdict,
    * and invalid matcher options always fail the test.
    * - 'fail' (default): the assertion fails. After at least one retry the error is `JudgeUnavailableError`.

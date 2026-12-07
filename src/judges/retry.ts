@@ -1,4 +1,4 @@
-import { JudgeHttpError } from './http.js';
+import { JudgeHttpError, JudgeTransportError } from './http.js';
 import type { Judge, JudgeRequest, JudgeVerdict } from '../types.js';
 
 /** Thrown when the judge cannot produce a verdict after retries (network, timeout, 5xx, etc.). */
@@ -56,13 +56,39 @@ export function backoffDelayMs(
  * Cache misses, bad matcher options, malformed replies, auth errors and a model
  * that is not pulled are not outages, even when they are retryable.
  */
+const TRANSPORT_CODES = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'EPIPE',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_BODY_TIMEOUT',
+  'UND_ERR_SOCKET',
+]);
+
 export function isAvailabilityFailure(error: unknown): boolean {
   const root = error instanceof JudgeUnavailableError ? error.cause : error;
+  if (root instanceof JudgeTransportError) return true;
   if (root instanceof JudgeHttpError) {
     return root.status === 408 || root.status === 429 || root.status >= 500;
   }
+  if (isNativeTransportError(root)) return true;
   const message = root instanceof Error ? root.message : '';
   return message.startsWith('Could not reach the ') && message.includes(' judge');
+}
+
+function isNativeTransportError(error: unknown, depth = 0): boolean {
+  if (depth > 3 || !(error instanceof Error)) return false;
+  if (error.name === 'AbortError' || error.name === 'TimeoutError') return true;
+  if (error instanceof TypeError && /^fetch failed\b/.test(error.message)) return true;
+  const code = (error as NodeJS.ErrnoException).code;
+  if (code !== undefined && TRANSPORT_CODES.has(code)) return true;
+  return isNativeTransportError((error as { cause?: unknown }).cause, depth + 1);
 }
 
 function retryAfterOf(error: unknown): number | undefined {

@@ -148,8 +148,6 @@ const ALREADY_DECIDED = new Set(['failed', 'timedOut', 'interrupted']);
 /**
  * Record a skip for a judge outage.
  * An earlier failure, timeout or interruption stays as it is.
- * Returns false when this was a soft assertion, which must not throw `test.skip`
- * (Playwright would store that as a soft failure).
  */
 export function recordUnavailableSkip(
   info: {
@@ -170,15 +168,15 @@ export function recordUnavailableSkip(
  * Soft assertions swallow that throw and would record a failure, so for those
  * the test is marked skipped and the matcher passes. Later assertions still run.
  */
-function skipBecauseJudgeIsDown(message: string): void {
+function skipBecauseJudgeIsDown(state: ExpectMatcherState, message: string): void {
   recordUnavailableSkip(test.info(), message);
-  if (!currentExpectIsSoft()) test.skip(true, message);
+  if (!expectIsSoft(state)) test.skip(true, message);
 }
 
-function currentExpectIsSoft(): boolean {
-  const info = test.info() as { _steps?: Array<{ title?: string; endWallTime?: number }> };
-  const open = [...(info._steps ?? [])].reverse().find((step) => step.endWallTime === undefined);
-  return typeof open?.title === 'string' && /\bsoft\b/.test(open.title);
+/** Uses this matcher's own title. Another open step must not decide soft vs hard. */
+function expectIsSoft(state: ExpectMatcherState): boolean {
+  const title = (state as ExpectMatcherState & { title?: string }).title;
+  return typeof title === 'string' && /\bsoft\b/.test(title);
 }
 
 function taskLabel(task: JudgeTask): string {
@@ -218,7 +216,7 @@ async function runSemantic(
     sampled = await evaluateWithSamples(judge, task, actual, reference, options, threshold);
   } catch (error) {
     if (getOnUnavailable() === 'skip' && isAvailabilityFailure(error)) {
-      skipBecauseJudgeIsDown(error instanceof Error ? error.message : String(error));
+      skipBecauseJudgeIsDown(state, error instanceof Error ? error.message : String(error));
       return {
         // `.not` inverts `pass`. A negated outage must not look like a failed match.
         pass: !state.isNot,

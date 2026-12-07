@@ -1,5 +1,5 @@
 import type { Judge, JudgeRequest, JudgeVerdict } from '../types.js';
-import { JudgeHttpError, postJson } from './http.js';
+import { JudgeHttpError, JudgeTransportError, postJson } from './http.js';
 import { buildUserPrompt, parseVerdict, PROMPT_VERSION, SYSTEM_PROMPT } from './prompt.js';
 
 export interface OllamaJudgeOptions {
@@ -70,10 +70,13 @@ function explainOllamaError(error: unknown, baseUrl: string, model: string): unk
       error.retryAfterMs,
     );
   }
-  if (error instanceof Error && error.message.startsWith('Could not reach the Ollama judge')) {
+  if (error instanceof JudgeTransportError) {
     const host = process.env.OLLAMA_HOST;
     const hostNote = host ? ` OLLAMA_HOST is set to ${host}.` : '';
-    return new Error(`${error.message}. If Ollama is not running, start it with \`ollama serve\`.${hostNote}`);
+    return new JudgeTransportError(
+      `${error.message}. If Ollama is not running, start it with \`ollama serve\`.${hostNote}`,
+      { cause: error },
+    );
   }
   return error;
 }

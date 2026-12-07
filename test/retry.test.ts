@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FakeJudge } from '../src/judges/fake.js';
-import { JudgeHttpError } from '../src/judges/http.js';
+import { JudgeHttpError, JudgeTransportError } from '../src/judges/http.js';
 import { JudgeUnavailableError, backoffDelayMs, isAvailabilityFailure, isRetryableJudgeError, withRetries } from '../src/judges/retry.js';
 import type { Judge, JudgeRequest } from '../src/types.js';
 
@@ -50,6 +50,15 @@ describe('isRetryableJudgeError', () => {
     expect(isAvailabilityFailure(new Error('No saved verdict for this assertion (cache mode "replay")'))).toBe(false);
     expect(isAvailabilityFailure(new Error('Could not read saved verdict /tmp/x.json: bad'))).toBe(false);
     expect(isAvailabilityFailure(new Error('samples must be a positive integer, got 0'))).toBe(false);
+    expect(isAvailabilityFailure(new TypeError('fetch failed'))).toBe(true);
+    expect(isAvailabilityFailure(new JudgeTransportError('custom judge could not connect'))).toBe(true);
+    expect(isAvailabilityFailure(new TypeError("Cannot read properties of undefined (reading 'score')"))).toBe(false);
+    const aborted = new Error('The operation was aborted');
+    aborted.name = 'AbortError';
+    expect(isAvailabilityFailure(aborted)).toBe(true);
+    const refused = new TypeError('fetch failed');
+    (refused as { cause?: unknown }).cause = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
+    expect(isAvailabilityFailure(new JudgeUnavailableError('down', { attempts: 1, cause: refused }))).toBe(true);
   });
 });
 
