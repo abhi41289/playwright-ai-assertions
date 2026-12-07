@@ -84,10 +84,11 @@ export interface AiJudgeOptions {
   /**
    * What to do when the judge cannot return a verdict because it is down
    * (network, timeout, 408, 429, 5xx). Applies with any `retries` value, including 0.
-   * Auth errors, a missing API key and a model that is not pulled always fail the test.
+   * Auth errors, a missing API key, a model that is not pulled, a missing replay verdict,
+   * and invalid matcher options always fail the test.
    * - 'fail' (default): the assertion fails. After at least one retry the error is `JudgeUnavailableError`.
    * - 'skip': the Playwright test is skipped. A soft assertion does not record a failure;
-   *   a hard assertion stops the test immediately.
+   *   a hard assertion stops the test immediately. An earlier failure is left in place.
    */
   onUnavailable?: 'fail' | 'skip';
 }

@@ -11,7 +11,7 @@ _Last updated: 7 Dec 2026._
 |---|---|
 | **Current version** | `0.1.0-alpha.0` in `package.json`, **not published** to npm (name still unclaimed) |
 | **Branch state** | `main` includes v0.1 (PR #29), PII fix (PR #30), detailed roadmap (PR #31), judge benchmark harness (PR #32), plus v0.2 safety/reliability core (retries, soft, samples, refuse/injection) |
-| **Tests** | 63 unit tests and 28 e2e passed (2 skipped: hard and soft `onUnavailable: 'skip'`) on the first-run/retries branch |
+| **Tests** | Unit and e2e suites green on the first-run/retries branch, including hard, soft and negated `onUnavailable: 'skip'` |
 | **CI** | Green on recent `main` merges |
 | **Repo** | Public, topics set, not yet pinned on the profile |
 | **Real-model check** | Harness exists (`npm run bench:judge`); still needs a documented run against a live Ollama model (R5) |
@@ -85,6 +85,7 @@ _Last updated: 7 Dec 2026._
 
 | Date | What happened |
 |---|---|
+| 7 Dec 2026 | Skip-on-outage no longer hides a cache miss, a bad `samples` value, a negated soft check, or an earlier failure. The npm publish job receives the OIDC token only after the tag and tests pass. |
 | 7 Dec 2026 | Review follow-up: `onUnavailable: 'skip'` applies only to outages (including `retries: 0` and soft assertions). HTTP status is read from structured errors, and `Retry-After` waits are capped at 30s. Release job installs npm 11.5.1 so OIDC publish works after the first token publish. |
 | 7 Dec 2026 | S1 retry policy finished (exponential backoff, jitter, Retry-After, 408/429, `onUnavailable: 'skip'`). S8 first-run errors. R9 docs polish. Release workflow prefers npm trusted publishing (OIDC) and falls back to `NPM_TOKEN`. |
 | 2 Dec 2026 | R2–R4 + R6 publish blockers: `PROMPT_VERSION` in cache key, dual `exports` types + `lint:package`, Node 22+, `examples/basic` consumer smoke |

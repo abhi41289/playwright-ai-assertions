@@ -117,6 +117,39 @@ test('onUnavailable skip stops the test when the judge is down', async () => {
   throw new Error('onUnavailable skip should have stopped this test');
 });
 
+test('onUnavailable skip still fails a missing replay verdict', async () => {
+  configureJudge({
+    provider: 'ollama',
+    model: 'llama3.1:8b',
+    baseUrl: 'http://127.0.0.1:9',
+    cache: 'replay',
+    cacheDir,
+    retries: 0,
+    onUnavailable: 'skip',
+  });
+  const error = await expect('never recorded')
+    .toMatchMeaning('no saved verdict')
+    .then(() => undefined, (e: Error) => e);
+  expect(error?.message).toMatch(/No saved verdict for this assertion \(cache mode "replay"/);
+  expect(test.info().status).toBe('passed');
+});
+
+test('soft negated onUnavailable skip does not record a failure', async () => {
+  configureJudge({
+    provider: 'ollama',
+    baseUrl: 'http://127.0.0.1:9',
+    cache: 'off',
+    requestTimeout: 100,
+    retries: 0,
+    onUnavailable: 'skip',
+  });
+  const info = test.info();
+  const errorsBefore = info.errors.length;
+  await expect.soft('anything').not.toMatchMeaning('something else');
+  expect(info.errors.length).toBe(errorsBefore);
+  expect(info.status).toBe('skipped');
+});
+
 test('soft onUnavailable skip does not record a soft failure', async () => {
   configureJudge({
     provider: 'ollama',

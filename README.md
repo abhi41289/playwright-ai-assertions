@@ -110,7 +110,7 @@ export default defineConfig<AiJudgeWorkerOptions>({
 | `requestTimeout` | `60000` | ms per judge call |
 | `retries` | `2` | Extra attempts after transient failures (timeouts, 408, 429, 5xx, bad JSON). Auth errors, other 4xx and a missing Ollama model are not retried |
 | `retryBackoffMs` | `150` | Base wait. Grows as `base * 2^(attempt-1)` plus jitter. A `Retry-After` header replaces it |
-| `onUnavailable` | `'fail'` | `'skip'` skips the test when the judge is unreachable or returns a transient error, including `retries: 0`. A missing key or model still fails the test. `Retry-After` waits are capped at 30s |
+| `onUnavailable` | `'fail'` | `'skip'` skips the test when the judge is unreachable or returns 408, 429 or 5xx, including `retries: 0`. A missing key, model or replay verdict still fails the test. An earlier failure is kept. `Retry-After` waits are capped at 30s |
 
 ## Stable CI with record and replay
 

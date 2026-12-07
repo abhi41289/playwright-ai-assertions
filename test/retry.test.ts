@@ -30,14 +30,26 @@ describe('isRetryableJudgeError', () => {
     expect(isRetryableJudgeError(new Error('Judge did not return JSON. Raw reply: HTTP 400'))).toBe(true);
   });
 
-  it('treats outages as availability failures and config errors as not', () => {
-    expect(isAvailabilityFailure(new Error('Could not reach the Ollama judge: timed out after 20 ms'))).toBe(true);
+  it('treats only provider outages as availability failures', () => {
+    expect(isAvailabilityFailure(new Error('Could not reach the Ollama judge at http://127.0.0.1:9: timed out after 20 ms'))).toBe(true);
+    const wrapped = new JudgeUnavailableError('down', {
+      attempts: 1,
+      cause: new Error('Could not reach the Ollama judge at http://127.0.0.1:9: connect ECONNREFUSED'),
+    });
+    expect(isAvailabilityFailure(wrapped)).toBe(true);
+    expect(isAvailabilityFailure(new JudgeHttpError('Ollama', 503, 'busy'))).toBe(true);
+    expect(isAvailabilityFailure(new JudgeHttpError('Ollama', 429, 'slow down'))).toBe(true);
+
     const auth = new JudgeUnavailableError('down', {
       attempts: 1,
       cause: new Error('Anthropic judge needs an API key'),
     });
     expect(isAvailabilityFailure(auth)).toBe(false);
     expect(isAvailabilityFailure(new JudgeHttpError('Ollama', 404, 'model "x" is not pulled'))).toBe(false);
+    expect(isAvailabilityFailure(new Error('Judge did not return JSON. Raw reply: HTTP 400'))).toBe(false);
+    expect(isAvailabilityFailure(new Error('No saved verdict for this assertion (cache mode "replay")'))).toBe(false);
+    expect(isAvailabilityFailure(new Error('Could not read saved verdict /tmp/x.json: bad'))).toBe(false);
+    expect(isAvailabilityFailure(new Error('samples must be a positive integer, got 0'))).toBe(false);
   });
 });
 

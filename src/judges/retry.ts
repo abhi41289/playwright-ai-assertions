@@ -51,10 +51,18 @@ export function backoffDelayMs(
   return Math.min(raw, MAX_BACKOFF_MS);
 }
 
-/** True when the failure is an outage (timeout, network, 408, 429, 5xx), not a config error. */
+/**
+ * True when the judge was not reachable (network, timeout, 408, 429, 5xx).
+ * Cache misses, bad matcher options, malformed replies, auth errors and a model
+ * that is not pulled are not outages, even when they are retryable.
+ */
 export function isAvailabilityFailure(error: unknown): boolean {
   const root = error instanceof JudgeUnavailableError ? error.cause : error;
-  return isRetryableJudgeError(root);
+  if (root instanceof JudgeHttpError) {
+    return root.status === 408 || root.status === 429 || root.status >= 500;
+  }
+  const message = root instanceof Error ? root.message : '';
+  return message.startsWith('Could not reach the ') && message.includes(' judge');
 }
 
 function retryAfterOf(error: unknown): number | undefined {

@@ -143,17 +143,35 @@ function sumUsage(verdicts: JudgeVerdict[]): JudgeVerdict['usage'] {
   return any ? { inputTokens, outputTokens } : undefined;
 }
 
+const ALREADY_DECIDED = new Set(['failed', 'timedOut', 'interrupted']);
+
+/**
+ * Record a skip for a judge outage.
+ * An earlier failure, timeout or interruption stays as it is.
+ * Returns false when this was a soft assertion, which must not throw `test.skip`
+ * (Playwright would store that as a soft failure).
+ */
+export function recordUnavailableSkip(
+  info: {
+    status?: string;
+    expectedStatus: string;
+    annotations: { push(annotation: { type: string; description?: string }): unknown };
+  },
+  message: string,
+): void {
+  info.annotations.push({ type: 'skip', description: message });
+  if (info.status !== undefined && ALREADY_DECIDED.has(info.status)) return;
+  info.expectedStatus = 'skipped';
+  info.status = 'skipped';
+}
+
 /**
  * Hard assertions throw via `test.skip`, which stops the test.
  * Soft assertions swallow that throw and would record a failure, so for those
  * the test is marked skipped and the matcher passes. Later assertions still run.
  */
 function skipBecauseJudgeIsDown(message: string): void {
-  const info = test.info();
-  info.annotations.push({ type: 'skip', description: message });
-  const mutable = info as { expectedStatus: string; status?: string };
-  mutable.expectedStatus = 'skipped';
-  mutable.status = 'skipped';
+  recordUnavailableSkip(test.info(), message);
   if (!currentExpectIsSoft()) test.skip(true, message);
 }
 
@@ -202,7 +220,8 @@ async function runSemantic(
     if (getOnUnavailable() === 'skip' && isAvailabilityFailure(error)) {
       skipBecauseJudgeIsDown(error instanceof Error ? error.message : String(error));
       return {
-        pass: true,
+        // `.not` inverts `pass`. A negated outage must not look like a failed match.
+        pass: !state.isNot,
         message: () => 'Judge unavailable; test skipped.',
         name: matcherName,
       };
