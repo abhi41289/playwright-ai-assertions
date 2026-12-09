@@ -1,5 +1,5 @@
 import type { Judge, JudgeRequest, JudgeVerdict } from '../types.js';
-import { assertAbsoluteHttpUrl, postJson } from './http.js';
+import { assertAbsoluteHttpUrl, JudgeConfigError, postJson } from './http.js';
 import { buildUserPrompt, parseVerdict, PROMPT_VERSION, SYSTEM_PROMPT } from './prompt.js';
 
 export interface AnthropicJudgeOptions {
@@ -76,6 +76,6 @@ export class AnthropicJudge implements Judge {
 /** The Messages API accepts 0 to 1; fail before the call instead of on a 400. */
 function assertAnthropicTemperature(temperature: number): void {
   if (temperature > 1) {
-    throw new Error(`Anthropic judge temperature must be from 0 to 1, got ${temperature}.`);
+    throw new JudgeConfigError(`Anthropic judge temperature must be from 0 to 1, got ${temperature}.`);
   }
 }

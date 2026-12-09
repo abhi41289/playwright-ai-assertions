@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FakeJudge } from '../src/judges/fake.js';
 import { JudgeHttpError, JudgeTransportError } from '../src/judges/http.js';
+import { JudgeConfigError } from '../src/judges/http.js';
 import { JudgeUnavailableError, backoffDelayMs, isAvailabilityFailure, isRetryableJudgeError, withRetries } from '../src/judges/retry.js';
 import type { Judge, JudgeRequest } from '../src/types.js';
 
@@ -9,7 +10,9 @@ const request: JudgeRequest = { task: 'meaning', actual: 'hi', reference: 'hello
 describe('isRetryableJudgeError', () => {
   it('skips auth and missing-model errors', () => {
     expect(isRetryableJudgeError(new Error('Anthropic judge needs an API key'))).toBe(false);
-    expect(isRetryableJudgeError(new Error('Anthropic judge temperature must be from 0 to 1, got 1.5.'))).toBe(false);
+    expect(isRetryableJudgeError(new JudgeConfigError('Anthropic judge temperature must be from 0 to 1, got 1.5.'))).toBe(false);
+    // A malformed reply that happens to mention temperature is still retryable.
+    expect(isRetryableJudgeError(new Error('Could not parse judge reply: temperature must be between 0 and 1'))).toBe(true);
     expect(isRetryableJudgeError(new Error('OpenAI-compatible judge returned HTTP 401: unauthorized'))).toBe(false);
     expect(isRetryableJudgeError(new Error('Ollama judge returned HTTP 404: model "x" not found'))).toBe(false);
   });

@@ -40,12 +40,11 @@ export async function judgeWithCache(
   options: JudgeWithCacheOptions = {},
 ): Promise<CachedVerdict> {
   const promptVersion = judge.promptVersion;
-  // Temperature 0 is the deterministic default, so it stays out of the key and older verdicts still match.
-  const temperature = request.temperature ?? judge.defaultTemperature;
+  const temperature = temperatureForKey(request.temperature, judge.defaultTemperature);
   const extras: Record<string, unknown> = {
     ...(options.extras ?? {}),
     ...(promptVersion !== undefined ? { promptVersion } : {}),
-    ...(temperature ? { temperature } : {}),
+    ...(temperature !== undefined ? { temperature } : {}),
   };
   const key = cacheKey(judge.id, request, extras);
   const file = join(dir, `${key}.json`);
@@ -81,6 +80,18 @@ export async function judgeWithCache(
     await rename(tmp, file);
   }
   return { verdict, fromCache: false, key };
+}
+
+/**
+ * Temperature to fold into the cache key, or undefined to leave it out.
+ * A known default of 0 stays out of the key, so older verdicts still match.
+ * An explicit 0 is kept when the judge's default is unknown, because that judge may not default to 0.
+ */
+export function temperatureForKey(requested: number | undefined, judgeDefault: number | undefined): number | undefined {
+  const effective = requested ?? judgeDefault;
+  if (effective === undefined) return undefined;
+  if (effective === 0 && (requested === undefined || judgeDefault === 0)) return undefined;
+  return effective;
 }
 
 async function readVerdict(file: string): Promise<JudgeVerdict | undefined> {

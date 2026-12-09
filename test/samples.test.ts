@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile, rm, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cacheKey, judgeWithCache } from '../src/cache.js';
+import { cacheKey, judgeWithCache, temperatureForKey } from '../src/cache.js';
 import { configureJudge, createJudge } from '../src/config.js';
 import { FakeJudge } from '../src/judges/fake.js';
 import { withRetries } from '../src/judges/retry.js';
@@ -281,9 +281,24 @@ describe('temperature', () => {
     expect(record.temperature).toBe(0.8);
   });
 
-  it('keys verdicts on a non-zero temperature but not on 0', async () => {
+  it('keys an explicit 0 separately when the judge default is unknown', async () => {
     const request = { task: 'meaning' as const, actual: 'a', reference: 'b' };
     const judge = new FakeJudge({ score: 0.9, reasoning: 'ok' });
+    const plain = await judgeWithCache(judge, request, 'record', dir);
+    const zero = await judgeWithCache(judge, { ...request, temperature: 0 }, 'record', dir);
+    expect(zero.key).not.toBe(plain.key);
+    expect(zero.fromCache).toBe(false);
+    expect(temperatureForKey(undefined, undefined)).toBeUndefined();
+    expect(temperatureForKey(0, undefined)).toBe(0);
+    expect(temperatureForKey(undefined, 0)).toBeUndefined();
+    expect(temperatureForKey(0, 0)).toBeUndefined();
+    expect(temperatureForKey(undefined, 0.8)).toBe(0.8);
+  });
+
+  it('keys verdicts on a non-zero temperature but not on a known default of 0', async () => {
+    const request = { task: 'meaning' as const, actual: 'a', reference: 'b' };
+    const inner = new FakeJudge({ score: 0.9, reasoning: 'ok' });
+    const judge: Judge = { id: 'fake', supportsTemperature: true, defaultTemperature: 0, evaluate: (r) => inner.evaluate(r) };
     const plain = await judgeWithCache(judge, request, 'record', dir);
     const zero = await judgeWithCache(judge, { ...request, temperature: 0 }, 'record', dir);
     const warm = await judgeWithCache(judge, { ...request, temperature: 0.7 }, 'record', dir);
