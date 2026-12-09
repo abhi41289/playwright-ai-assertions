@@ -132,7 +132,7 @@ await expect(reply).toSatisfy('does not ask for the OTP', { samples: 5, temperat
 
 - `samples` must be odd (no ties) and at most 9. Set it on `aiJudge` to apply it everywhere, or per assertion.
 - The reported score is the median sample score, with that sample's reasoning. For an odd count the median reaches the threshold exactly when the majority does.
-- At temperature 0 most models give the same answer every time, so votes are not independent. A warning is printed when `samples` > 1 runs at temperature 0, and when a custom judge does not declare `supportsTemperature`.
+- At temperature 0 most models give the same answer every time, so votes are not independent. A warning is printed once per worker when `samples` > 1 runs at temperature 0 on a judge that declares `supportsTemperature` (all built-in judges do), and when a temperature is set for a judge that does not declare it. A custom judge without `supportsTemperature` and no configured temperature gets no warning, because its temperature is unknown.
 - Each sample is saved in its own cache file, so a replay gives the same votes. Raising `samples` later and running once in `record` mode only calls the judge for the new samples; `replay` fails on a sample that was never recorded.
 
 Voting makes a verdict steadier; it does not make the judge more correct. Treat it as extra evidence, like any semantic check.
