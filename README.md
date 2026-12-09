@@ -120,7 +120,7 @@ export default defineConfig<AiJudgeWorkerOptions>({
 2. Commit that folder.
 3. In CI use `cache: 'replay'`. Saved verdicts are reused with no model needed. If the app's text changes, the assertion fails with a clear "no saved verdict" message, telling you to re-record.
 
-The cache key includes the judge model, the task, the text, the reference, the built-in prompt version, a non-zero temperature and, for majority voting, the sample number, so changing any of them triggers a fresh judgement. Custom judges can set `promptVersion` for the same behaviour; otherwise they key only on `id`.
+The cache key includes the judge model, the task, the text, the reference, the built-in prompt version, a non-zero temperature and, for majority voting, the sample number, so changing any of them triggers a fresh judgement. Custom judges can set `promptVersion` for the same behaviour; otherwise they key only on `id`. For a custom judge that does not declare `defaultTemperature`, an explicit `temperature: 0` is also part of the key (its default may not be 0), so add it and re-record before replaying in CI.
 
 ## Majority voting
 
