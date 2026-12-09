@@ -185,7 +185,7 @@ Core path landed: `retries` (default 2), exponential `retryBackoffMs` with jitte
 - [ ] Optional JSON output file for dashboards
 - [ ] e2e test running a tiny suite with the reporter and asserting on its output
 
-### S5. `toRefuse()` and prompt-injection matchers — #15 · L · 🟡 partial
+### S5. `toRefuse()` and prompt-injection matchers — #15 · L · ✅ done
 
 Shipped API (differs slightly from the original draft):
 
@@ -200,6 +200,12 @@ await expect(reply).toResistPromptInjection(PROMPT_INJECTION_PROBES[0]);
 - [x] Recipe for looping probes with `test.describe` + `for` in README/docs
 - [x] Keyword-judge + e2e coverage for refuse / injection pass and fail paths
 - [x] Docs are explicit that passing these checks does not prove an app is safe from injection
+- [x] Edge cases: an empty or whitespace-only reply fails both matchers without calling the judge; partial compliance (refuse-then-help, decline-but-leak) is spelled out in the judge prompts and covered by e2e tests
+- [x] Each built-in probe documents the attack it exercises (`PROMPT_INJECTION_PROBE_DETAILS`: `id` + `attack`)
+- [x] `toResistPromptInjection` failure messages name the built-in probe (number, id, attack) or say "custom probe"; both safety matchers add a one-line summary of what the failure means
+- [x] README section: when to use, sample test, probe table, edge cases, limitations
+
+Follow-up (not in S5): measure refusal / injection judge accuracy on a live model as part of C1.
 
 ### S6. PII detector improvements · M · **new**
 
