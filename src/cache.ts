@@ -8,6 +8,8 @@ export interface CachedVerdict {
   /** True when the verdict came from disk rather than a live judge call. */
   fromCache: boolean;
   key: string;
+  /** Wall-clock time of the live judge call in ms, including retries. Absent for cache hits. */
+  latencyMs?: number;
 }
 
 /** Stable key: same text, reference, task, judge model (and optional extras) → same verdict file. */
@@ -59,7 +61,9 @@ export async function judgeWithCache(
     }
   }
 
+  const started = performance.now();
   const verdict = await judge.evaluate(request);
+  const latencyMs = Math.round((performance.now() - started) * 100) / 100;
 
   if (mode === 'record') {
     await mkdir(dir, { recursive: true });
@@ -75,7 +79,7 @@ export async function judgeWithCache(
     await writeFile(tmp, `${JSON.stringify(record, null, 2)}\n`, 'utf8');
     await rename(tmp, file);
   }
-  return { verdict, fromCache: false, key };
+  return { verdict, fromCache: false, key, latencyMs };
 }
 
 async function readVerdict(file: string): Promise<JudgeVerdict | undefined> {

@@ -3,7 +3,7 @@ import { test, type ExpectMatcherState, type Locator, type MatcherReturnType } f
 import { judgeWithCache } from '../cache.js';
 import { getCacheDir, getCacheMode, getJudge, getOnUnavailable, getThreshold } from '../config.js';
 import { isAvailabilityFailure } from '../judges/retry.js';
-import { attachToReport } from '../report.js';
+import { attachToReport, type JudgeCallRecord } from '../report.js';
 import { resolveText, truncate } from '../text.js';
 import type { CacheMode, Judge, JudgeRequest, JudgeTask, JudgeVerdict, SemanticMatcherOptions } from '../types.js';
 
@@ -23,6 +23,17 @@ interface SampledVerdict {
   samples: number;
   passRate: number;
   scores: number[];
+  /** Live judge calls made for this assertion. Empty when the verdict came from the cache. */
+  calls: JudgeCallRecord[];
+}
+
+function callRecord(verdict: JudgeVerdict, latencyMs: number | undefined): JudgeCallRecord {
+  const call: JudgeCallRecord = { latencyMs: latencyMs ?? 0 };
+  if (verdict.usage) {
+    call.inputTokens = verdict.usage.inputTokens;
+    call.outputTokens = verdict.usage.outputTokens;
+  }
+  return call;
 }
 
 async function readCachedAggregate(
@@ -58,13 +69,14 @@ async function evaluateWithSamples(
   const dir = getCacheDir();
 
   if (samples === 1) {
-    const { verdict, fromCache } = await judgeWithCache(judge, request, mode, dir);
+    const { verdict, fromCache, latencyMs } = await judgeWithCache(judge, request, mode, dir);
     return {
       verdict,
       fromCache,
       samples: 1,
       passRate: verdict.score >= threshold ? 1 : 0,
       scores: [verdict.score],
+      calls: fromCache ? [] : [callRecord(verdict, latencyMs)],
     };
   }
 
@@ -92,9 +104,11 @@ async function runMajority(
   }
 
   const verdicts: JudgeVerdict[] = [];
+  const calls: JudgeCallRecord[] = [];
   for (let i = 0; i < samples; i++) {
-    const { verdict } = await judgeWithCache(judge, request, 'off', dir);
+    const { verdict, latencyMs } = await judgeWithCache(judge, request, 'off', dir);
     verdicts.push(verdict);
+    calls.push(callRecord(verdict, latencyMs));
   }
 
   const scores = verdicts.map((v) => v.score);
@@ -126,7 +140,7 @@ async function runMajority(
     );
   }
 
-  return { verdict, fromCache: false, samples, passRate, scores };
+  return { verdict, fromCache: false, samples, passRate, scores, calls };
 }
 
 function cachedSample(verdict: JudgeVerdict, samples: number, threshold: number): SampledVerdict {
@@ -134,7 +148,7 @@ function cachedSample(verdict: JudgeVerdict, samples: number, threshold: number)
   // Reconstruct passRate from the reasoning when possible; otherwise treat mean ≥ threshold as a full pass.
   const match = /pass rate (\d+)%/i.exec(verdict.reasoning);
   const passRate = match ? Number(match[1]) / 100 : verdict.score >= threshold ? 1 : 0;
-  return { verdict, fromCache: true, samples, passRate, scores: [verdict.score] };
+  return { verdict, fromCache: true, samples, passRate, scores: [verdict.score], calls: [] };
 }
 
 function sumUsage(verdicts: JudgeVerdict[]): JudgeVerdict['usage'] {
@@ -217,7 +231,18 @@ async function runSemantic(
     sampled = await evaluateWithSamples(judge, task, actual, reference, options, threshold);
   } catch (error) {
     if (getOnUnavailable() === 'skip' && isAvailabilityFailure(error)) {
-      skipBecauseJudgeIsDown(error instanceof Error ? error.message : String(error));
+      const message = error instanceof Error ? error.message : String(error);
+      await attachToReport({
+        matcher: matcherName,
+        judge: judge.id,
+        pass: false,
+        negated: state.isNot,
+        threshold,
+        actual,
+        reference,
+        unavailable: true,
+      });
+      skipBecauseJudgeIsDown(message);
       return {
         // `.not` inverts `pass`. A negated outage must not look like a failed match.
         pass: !state.isNot,
@@ -241,6 +266,8 @@ async function runSemantic(
     actual,
     reference,
     verdict: sampled.verdict,
+    judgeCalls: sampled.calls,
+    latencyMs: Math.round(sampled.calls.reduce((total, call) => total + call.latencyMs, 0) * 100) / 100,
     ...(majority ? { samples: sampled.samples, passRate: sampled.passRate, scores: sampled.scores } : {}),
   });
 

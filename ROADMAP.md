@@ -176,14 +176,16 @@ Core path landed: `retries` (default 2), exponential `retryBackoffMs` with jitte
 - [ ] Cache stores every sample (not only the aggregate)
 - [x] Unit tests with a `FakeJudge` that returns a sequence of scores
 
-### S4. Cost and latency summary reporter — #17 · M · depends on S3 (for sample counts)
+### S4. Cost and latency summary reporter — #17 · M · depends on S3 (for sample counts) · ✅ done
 
-- [ ] Each verdict records `latencyMs` (live calls only) and whether it came from cache
-- [ ] New subpath export `playwright-ai-assertions/reporter` (add to `exports` and tsup entries) implementing Playwright's `Reporter`
-- [ ] Reads the `ai-judge · *` attachments and prints at the end of the run: assertions, live calls vs cache hits, tokens in/out, p50/p95 latency, per judge model
-- [ ] Optional `prices: { [judgeId]: { inputPerMTok, outputPerMTok } }` for an estimated cost; no built-in price table (prices go stale)
-- [ ] Optional JSON output file for dashboards
-- [ ] e2e test running a tiny suite with the reporter and asserting on its output
+- [x] Each verdict records `latencyMs` (live calls only) and whether it came from cache
+- [x] New subpath export `playwright-ai-assertions/reporter` (add to `exports` and tsup entries) implementing Playwright's `Reporter`
+- [x] Reads the `ai-judge · *` attachments and prints at the end of the run: assertions, live calls vs cache hits, tokens in/out, p50/p95 latency, per judge model
+- [x] Optional `prices: { [judgeId]: { inputPerMTok, outputPerMTok } }` for an estimated cost; no built-in price table (prices go stale)
+- [x] Optional JSON output file for dashboards
+- [x] e2e test running a tiny suite with the reporter and asserting on its output
+
+Notes: prices are per million tokens and may be keyed by full judge id or bare model name. Latency includes retries and backoff. Outage skips (`onUnavailable: 'skip'`) are counted apart from pass/fail. A cache-only run prints a replay note instead of latency, tokens and cost.
 
 ### S5. `toRefuse()` and prompt-injection matchers — #15 · L · 🟡 partial
 

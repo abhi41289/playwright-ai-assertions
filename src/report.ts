@@ -1,23 +1,8 @@
 import { test } from '@playwright/test';
-import type { JudgeVerdict } from './types.js';
+import { ATTACHMENT_PREFIX, type AssertionRecord } from './record.js';
 
-export interface AssertionRecord {
-  matcher: string;
-  judge: string;
-  pass: boolean;
-  negated: boolean;
-  threshold?: number;
-  score?: number;
-  fromCache?: boolean;
-  actual: string;
-  reference?: string;
-  verdict?: JudgeVerdict;
-  findings?: unknown;
-  /** Present when `samples` > 1 (majority voting). */
-  samples?: number;
-  passRate?: number;
-  scores?: number[];
-}
+export { ATTACHMENT_PREFIX } from './record.js';
+export type { AssertionRecord, JudgeCallRecord } from './record.js';
 
 /**
  * Attach the assertion details (score, reasoning, tokens) to the Playwright HTML report.
@@ -30,7 +15,7 @@ export async function attachToReport(record: AssertionRecord): Promise<void> {
   } catch {
     return;
   }
-  await info.attach(`ai-judge · ${record.matcher}`, {
+  await info.attach(`${ATTACHMENT_PREFIX}${record.matcher}`, {
     body: JSON.stringify(record, null, 2),
     contentType: 'application/json',
   });

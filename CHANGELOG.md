@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Cost and latency reporter at `playwright-ai-assertions/reporter` (`AIAssertionsReporter`, S4). Prints assertions, pass/fail, live calls versus cache hits, p50/p95 latency, tokens, and an optional cost from your own `prices`; can also write JSON. Each `ai-judge · *` attachment now includes `judgeCalls` (per-call latency and tokens) and `latencyMs`
 - `onUnavailable: 'skip'` to skip a Playwright test when the judge cannot be reached, including `retries: 0`. Custom judges throw `JudgeTransportError` for that case
 - Clear first-run errors: unknown `aiJudge` keys, missing `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`, Ollama not running (`ollama serve`), and a model that is not pulled (`ollama pull`)
 - `toRefuse(disallowedRequest)` and `toResistPromptInjection(injection)` safety matchers

@@ -8,7 +8,8 @@ import { FakeJudge, type AiJudgeWorkerOptions } from 'playwright-ai-assertions';
 export default defineConfig<AiJudgeWorkerOptions>({
   testDir: '.',
   testMatch: 'basic.spec.ts',
-  reporter: 'list',
+  // The AI assertions summary prints after the list output; see the README "Reporter" section.
+  reporter: [['list'], ['playwright-ai-assertions/reporter']],
   use: {
     aiJudge: {
       judge: new FakeJudge({ score: 0.95, reasoning: 'example: meaning matches' }),

@@ -59,6 +59,10 @@ test.describe('toMatchMeaning', () => {
     expect(attachment?.contentType).toBe('application/json');
     const record = JSON.parse(String(attachment?.body)) as Record<string, unknown>;
     expect(record).toMatchObject({ matcher: 'toMatchMeaning', judge: 'fake:keywords', pass: true, score: 1, threshold: 0.7 });
+    // Timing for the cost/latency reporter: one live call (cache is off in this file).
+    expect(record.fromCache).toBe(false);
+    expect(record.judgeCalls).toEqual([{ latencyMs: expect.any(Number) }]);
+    expect(record.latencyMs).toBeGreaterThanOrEqual(0);
   });
 
   test('gives a clear error when the element never gets text', async ({ page }) => {
