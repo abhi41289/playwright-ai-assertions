@@ -10,6 +10,7 @@ import { aiMatchers, configureJudge, expect, test } from '../src/index.js';
 let server: Server;
 let baseUrl: string;
 let requests = 0;
+const temperatures: unknown[] = [];
 const cacheDir = mkdtempSync(join(tmpdir(), 'ai-judge-e2e-'));
 
 test.describe.configure({ mode: 'serial' });
@@ -20,7 +21,13 @@ test.beforeAll(async () => {
     req.on('data', (chunk: Buffer) => (body += chunk.toString()));
     req.on('end', () => {
       requests++;
-      const prompt = JSON.parse(body) as { model: string; format: string; messages: Array<{ content: string }> };
+      const prompt = JSON.parse(body) as {
+        model: string;
+        format: string;
+        options?: { temperature?: number };
+        messages: Array<{ content: string }>;
+      };
+      temperatures.push(prompt.options?.temperature);
       const userPrompt = prompt.messages[1]?.content ?? '';
       const score = userPrompt.includes('Ravi') ? 0.92 : 0.1;
       res.setHeader('content-type', 'application/json');
@@ -72,6 +79,25 @@ test('replay: works from saved verdicts even with Ollama unreachable, fails clea
     .toMatchMeaning('the transfer to Ravi worked')
     .then(() => undefined, (e: Error) => e);
   expect(error?.message).toMatch(/No saved verdict for this assertion \(cache mode "replay"/);
+});
+
+test('samples: each vote reaches Ollama with the temperature, is saved separately, and replays offline', async ({}, testInfo) => {
+  const reply = 'Ravi received the ₹200 refund';
+  const before = { requests, files: readdirSync(cacheDir).length };
+  temperatures.length = 0;
+  configureJudge({ provider: 'ollama', baseUrl, cache: 'record', cacheDir, samples: 3, temperature: 0.7 });
+  await expect(reply).toMatchMeaning('the refund to Ravi went through');
+  expect(requests - before.requests).toBe(3);
+  expect(temperatures).toEqual([0.7, 0.7, 0.7]);
+  expect(readdirSync(cacheDir)).toHaveLength(before.files + 3);
+
+  const record = JSON.parse(String(testInfo.attachments.at(-1)?.body)) as Record<string, any>;
+  expect(record).toMatchObject({ samples: 3, scores: [0.92, 0.92, 0.92], score: 0.92, cachedSamples: 0, temperature: 0.7 });
+
+  configureJudge({ provider: 'ollama', baseUrl: 'http://127.0.0.1:9', cache: 'replay', cacheDir, samples: 3, temperature: 0.7 });
+  await expect(reply).toMatchMeaning('the refund to Ravi went through');
+  const replayed = JSON.parse(String(testInfo.attachments.at(-1)?.body)) as Record<string, any>;
+  expect(replayed).toMatchObject({ fromCache: true, cachedSamples: 3, scores: [0.92, 0.92, 0.92] });
 });
 
 test('an unreachable judge fails the assertion with a clear reason, even under .not', async () => {

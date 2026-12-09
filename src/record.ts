@@ -29,7 +29,12 @@ export interface AssertionRecord {
   /** Present when `samples` > 1 (majority voting). */
   samples?: number;
   passRate?: number;
+  /** Score of each sample, in call order. The reported `score` is their median. */
   scores?: number[];
+  /** How many of the samples came from the cache. */
+  cachedSamples?: number;
+  /** Judge temperature, when one was configured. */
+  temperature?: number;
   /**
    * Live judge calls this assertion made in this run. Empty when every verdict came
    * from the cache. Absent for pattern-based matchers that never call a model.

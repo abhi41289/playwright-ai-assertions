@@ -23,7 +23,7 @@ _Last updated: 9 Dec 2026._
 |---|---|---|---|
 | v0.0 Foundation | 4 / 4 | 0 | Done |
 | v0.1 First usable release | ~16 / 20 | ~4 | R1–R4 + R6 done (this PR); R5 live write-up and R7 publish remain |
-| v0.2 Safety and reliability | ~4 / 8 partial | remaining | S1/S2/S3/S5 core shipped; S4 cost/latency reporter done (#17); remaining acceptance criteria still open |
+| v0.2 Safety and reliability | ~6 / 8 | remaining | S1, S3 and S4 done; S2/S5 core shipped with criteria still open |
 | v0.3 Credibility | 0 / 4 | 4 | #20–#23 |
 | Launch | 0 / 4 (1 partly done) | 4 | Repo public + topics; pin/article/post/CV remain |
 | Companion: agent-sandbox-redteam | 0 / 10 | 10 | Planned 2 Dec 2026; design in `docs/companion/agent-sandbox-redteam.md`; starts after R7 |
@@ -34,7 +34,7 @@ _Last updated: 9 Dec 2026._
 
 | Matcher | Status | Works on | Tests | Notes |
 |---|---|---|---|---|
-| `toMatchMeaning(expected, opts?)` | ✅ Merged | string, Locator, `.not`, soft | unit + e2e | Supports `samples` |
+| `toMatchMeaning(expected, opts?)` | ✅ Merged | string, Locator, `.not`, soft | unit + e2e | Supports `samples` and `temperature` |
 | `toSatisfy(criterion, opts?)` | ✅ Merged | string, Locator, `.not`, soft | unit + e2e | |
 | `toBeGroundedIn(source, opts?)` | ✅ Merged | string, Locator, `.not`, soft | unit + e2e | Lists unsupported claims on failure |
 | `toNotLeakPII(opts?)` | ✅ Merged | string, Locator, `.not` | unit + e2e | Phone false-positive fix from PR #30 |
@@ -58,10 +58,10 @@ _Last updated: 9 Dec 2026._
 |---|---|---|
 | `test`/`expect` with worker-scoped `aiJudge` | ✅ | Soft assertions covered for semantic matchers |
 | Locator text settling | ✅ | |
-| Verdict cache | ✅ | `samples` + `PROMPT_VERSION` in key; saved records store `promptVersion` (R2) |
-| HTML report attachments | ✅ | Can include `samples` / `passRate` / `scores`; live calls carry `judgeCalls` (latency + tokens) |
+| Verdict cache | ✅ | `PROMPT_VERSION`, sample index and non-zero temperature in key; one file per sample (S3) |
+| HTML report attachments | ✅ | Can include `samples` / `passRate` / `scores` / `cachedSamples` / `temperature`; live calls carry `judgeCalls` (latency + tokens) |
 | Cost/latency reporter (S4) | ✅ | `playwright-ai-assertions/reporter`: calls, cache hits, p50/p95, tokens, optional cost from user prices, JSON output; works with `merge-reports` |
-| Majority voting (`samples`) | 🟡 Partial (S3) | Strict majority + pass-rate; mean score (not median yet) |
+| Majority voting (`samples`) | ✅ (S3) | Odd 1–9, settable on `aiJudge`; strict majority + pass rate; median score; per-sample cache; `temperature` option |
 | Build / CI / release workflow | ✅ / ✅ / 🟡 | Dual `exports` types (R3); Node 22+ (R4); release unused until npm token + tag |
 | Judge benchmark harness | 🟡 | `npm run bench:judge` from PR #32; live results still needed for R5 |
 | PII benchmark | ✅ | `npm run bench:pii` from PR #30 |
@@ -86,6 +86,7 @@ _Last updated: 9 Dec 2026._
 | Date | What happened |
 |---|---|
 | 9 Dec 2026 | S4: `AIAssertionsReporter` at `playwright-ai-assertions/reporter`. Matchers record per-call latency and tokens in the `ai-judge · *` attachment, and judge outages skipped by `onUnavailable: 'skip'` now leave a record too. Unit tests plus an e2e run of a child suite (live and replay); consumer smoke uses the reporter in ESM and CJS. |
+| 9 Dec 2026 | S3 finished: `samples` and `temperature` on `aiJudge` (validated at setup), median score, one cache file per sample, warnings for temperature 0 voting and judges that ignore temperature. Old aggregate `samples` cache files need a re-record. |
 | 7 Dec 2026 | `expect.configure({ soft: true })` and `base.extend(aiMatchers)` record soft mode on an outage. A stalled error body is still classified from its HTTP status. |
 | 7 Dec 2026 | Soft versus hard skip is recorded by the package `expect`, so a custom expect message cannot change it. A bad judge URL and a retry that already saw a malformed reply are not outages. |
 | 7 Dec 2026 | Outage detection uses `JudgeTransportError` and native fetch failures, including an unreadable response body. Soft versus hard skip follows that matcher's own title. |

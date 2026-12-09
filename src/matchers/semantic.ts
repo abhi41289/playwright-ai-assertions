@@ -1,11 +1,20 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { test, type ExpectMatcherState, type Locator, type MatcherReturnType } from '@playwright/test';
-import { judgeWithCache } from '../cache.js';
-import { getCacheDir, getCacheMode, getJudge, getOnUnavailable, getThreshold } from '../config.js';
+import { judgeWithCache, type CachedVerdict } from '../cache.js';
+import {
+  getCacheDir,
+  getCacheMode,
+  getJudge,
+  getOnUnavailable,
+  getSamples,
+  getTemperature,
+  getThreshold,
+  warnAboutTemperature,
+} from '../config.js';
 import { isAvailabilityFailure } from '../judges/retry.js';
 import { attachToReport, type JudgeCallRecord } from '../report.js';
 import { resolveText, truncate } from '../text.js';
-import type { CacheMode, Judge, JudgeRequest, JudgeTask, JudgeVerdict, SemanticMatcherOptions } from '../types.js';
+import type { Judge, JudgeRequest, JudgeTask, JudgeVerdict, SemanticMatcherOptions } from '../types.js';
 
 export type TextSubject = string | Locator;
 
@@ -19,11 +28,14 @@ const DEFAULT_SETTLE_MS = 500;
 
 interface SampledVerdict {
   verdict: JudgeVerdict;
+  /** True only when every sample came from the cache. */
   fromCache: boolean;
+  /** How many samples came from the cache (the rest were live judge calls). */
+  cachedSamples: number;
   samples: number;
   passRate: number;
   scores: number[];
-  /** Live judge calls made for this assertion. Empty when the verdict came from the cache. */
+  /** Live judge calls made for this assertion. Empty when every sample came from the cache. */
   calls: JudgeCallRecord[];
 }
 
@@ -36,119 +48,70 @@ function callRecord(verdict: JudgeVerdict, latencyMs: number | undefined): Judge
   return call;
 }
 
-async function readCachedAggregate(
-  judge: Judge,
-  request: JudgeRequest,
-  dir: string,
-  extras: Record<string, unknown>,
-): Promise<JudgeVerdict | undefined> {
-  try {
-    const hit = await judgeWithCache(judge, request, 'replay', dir, { extras });
-    return hit.verdict;
-  } catch {
-    return undefined;
-  }
+/**
+ * Cache extras for sample `index`. Sample 0 uses the plain single-assertion key, so
+ * `samples: 1` and the first vote of `samples: 3` share a verdict, and raising
+ * `samples` later only asks the judge for the new samples.
+ */
+export function sampleCacheExtras(index: number): Record<string, unknown> {
+  return index === 0 ? {} : { sample: index };
 }
 
 async function evaluateWithSamples(
   judge: Judge,
-  task: JudgeTask,
-  actual: string,
-  reference: string,
+  request: JudgeRequest,
   options: SemanticMatcherOptions,
   threshold: number,
 ): Promise<SampledVerdict> {
-  const rawSamples = options.samples ?? 1;
-  const samples = Math.floor(rawSamples);
-  if (!Number.isFinite(rawSamples) || samples < 1) {
-    throw new Error(`samples must be a positive integer, got ${options.samples}`);
-  }
-
-  const request: JudgeRequest = { task, actual, reference };
+  const samples = getSamples(options.samples);
   const mode = getCacheMode(options.cache);
   const dir = getCacheDir();
 
-  if (samples === 1) {
-    const { verdict, fromCache, latencyMs } = await judgeWithCache(judge, request, mode, dir);
-    return {
-      verdict,
-      fromCache,
-      samples: 1,
-      passRate: verdict.score >= threshold ? 1 : 0,
-      scores: [verdict.score],
-      calls: fromCache ? [] : [callRecord(verdict, latencyMs)],
-    };
+  const results: CachedVerdict[] = [];
+  for (let index = 0; index < samples; index++) {
+    results.push(await judgeWithCache(judge, request, mode, dir, { extras: sampleCacheExtras(index) }));
   }
-
-  return runMajority(judge, request, mode, dir, samples, threshold);
-}
-
-async function runMajority(
-  judge: Judge,
-  request: JudgeRequest,
-  mode: CacheMode,
-  dir: string,
-  samples: number,
-  threshold: number,
-): Promise<SampledVerdict> {
-  const extras = { samples };
-
-  if (mode === 'replay') {
-    const hit = await judgeWithCache(judge, request, 'replay', dir, { extras });
-    return cachedSample(hit.verdict, samples, threshold);
-  }
-
-  if (mode === 'record') {
-    const saved = await readCachedAggregate(judge, request, dir, extras);
-    if (saved) return cachedSample(saved, samples, threshold);
-  }
-
-  const verdicts: JudgeVerdict[] = [];
-  const calls: JudgeCallRecord[] = [];
-  for (let i = 0; i < samples; i++) {
-    const { verdict, latencyMs } = await judgeWithCache(judge, request, 'off', dir);
-    verdicts.push(verdict);
-    calls.push(callRecord(verdict, latencyMs));
-  }
-
+  const cachedSamples = results.filter((r) => r.fromCache).length;
+  const verdicts = results.map((r) => r.verdict);
   const scores = verdicts.map((v) => v.score);
   const passCount = scores.filter((score) => score >= threshold).length;
   const passRate = passCount / samples;
-  const mean = scores.reduce((a, b) => a + b, 0) / samples;
-  const bestReasoning = verdicts.slice().sort((a, b) => b.score - a.score)[0]?.reasoning ?? '';
+  const base = {
+    fromCache: cachedSamples === samples,
+    cachedSamples,
+    samples,
+    passRate,
+    scores,
+    calls: results.filter((r) => !r.fromCache).map((r) => callRecord(r.verdict, r.latencyMs)),
+  };
+  if (samples === 1) return { verdict: verdicts[0]!, ...base };
+  return { verdict: aggregate(verdicts, passCount, threshold), ...base };
+}
+
+/** Index of the median score. `samples` is always odd, so there is exactly one middle value. */
+export function medianIndex(scores: readonly number[]): number {
+  const order = scores.map((score, index) => ({ score, index })).sort((a, b) => a.score - b.score || a.index - b.index);
+  return order[Math.floor(order.length / 2)]!.index;
+}
+
+/**
+ * Combine sample verdicts. The score and reasoning come from the median sample:
+ * one outlier cannot drag the score, and with an odd sample count the median
+ * is at or above the threshold exactly when a majority of samples are.
+ */
+function aggregate(verdicts: JudgeVerdict[], passCount: number, threshold: number): JudgeVerdict {
+  const samples = verdicts.length;
+  const median = verdicts[medianIndex(verdicts.map((v) => v.score))]!;
+  const passRate = passCount / samples;
   const unsupported = [...new Set(verdicts.flatMap((v) => v.unsupportedClaims ?? []))];
   const usage = sumUsage(verdicts);
-
   const verdict: JudgeVerdict = {
-    score: mean,
-    reasoning: `Majority ${passCount}/${samples} ≥ ${threshold} (pass rate ${(passRate * 100).toFixed(0)}%). ${bestReasoning}`,
+    score: median.score,
+    reasoning: `Majority ${passCount}/${samples} ≥ ${threshold} (pass rate ${(passRate * 100).toFixed(0)}%). Median sample: ${median.reasoning}`,
   };
   if (unsupported.length) verdict.unsupportedClaims = unsupported;
   if (usage) verdict.usage = usage;
-
-  if (mode === 'record') {
-    await judgeWithCache(
-      {
-        id: judge.id,
-        ...(judge.promptVersion !== undefined ? { promptVersion: judge.promptVersion } : {}),
-        evaluate: async () => verdict,
-      },
-      request,
-      'record',
-      dir,
-      { extras },
-    );
-  }
-
-  return { verdict, fromCache: false, samples, passRate, scores, calls };
-}
-
-function cachedSample(verdict: JudgeVerdict, samples: number, threshold: number): SampledVerdict {
-  // Aggregates stored from a previous majority run already encode the mean score in `verdict.score`.
-  // Reconstruct passRate from the reasoning when possible; otherwise treat mean ≥ threshold as a full pass.
-  const match = /pass rate (\d+)%/i.exec(verdict.reasoning);
-  const passRate = match ? Number(match[1]) / 100 : verdict.score >= threshold ? 1 : 0;
-  return { verdict, fromCache: true, samples, passRate, scores: [verdict.score], calls: [] };
+  return verdict;
 }
 
 function sumUsage(verdicts: JudgeVerdict[]): JudgeVerdict['usage'] {
@@ -162,6 +125,12 @@ function sumUsage(verdicts: JudgeVerdict[]): JudgeVerdict['usage'] {
     outputTokens += verdict.usage.outputTokens;
   }
   return any ? { inputTokens, outputTokens } : undefined;
+}
+
+function savedNote(sampled: SampledVerdict): string {
+  if (sampled.fromCache) return sampled.samples > 1 ? ' [saved verdicts]' : ' [saved verdict]';
+  if (sampled.cachedSamples > 0) return ` [${sampled.cachedSamples}/${sampled.samples} saved]`;
+  return '';
 }
 
 const ALREADY_DECIDED = new Set(['failed', 'timedOut', 'interrupted']);
@@ -221,14 +190,19 @@ async function runSemantic(
     throw new Error(`${matcherName}() needs a non-empty string argument.`);
   }
   const threshold = getThreshold(options.threshold);
+  // Validate before waiting on the Locator, so a bad option fails fast.
+  const samples = getSamples(options.samples);
+  const temperature = getTemperature(options.temperature);
   const actual = await resolveText(subject, {
     settle: options.settle ?? DEFAULT_SETTLE_MS,
     timeout: options.timeout ?? state.timeout,
   });
   const judge = options.judge ?? getJudge();
+  warnAboutTemperature(judge, samples, temperature);
+  const request: JudgeRequest = { task, actual, reference, ...(temperature !== undefined ? { temperature } : {}) };
   let sampled: SampledVerdict;
   try {
-    sampled = await evaluateWithSamples(judge, task, actual, reference, options, threshold);
+    sampled = await evaluateWithSamples(judge, request, { ...options, samples }, threshold);
   } catch (error) {
     if (getOnUnavailable() === 'skip' && isAvailabilityFailure(error)) {
       const message = error instanceof Error ? error.message : String(error);
@@ -268,7 +242,15 @@ async function runSemantic(
     verdict: sampled.verdict,
     judgeCalls: sampled.calls,
     latencyMs: Math.round(sampled.calls.reduce((total, call) => total + call.latencyMs, 0) * 100) / 100,
-    ...(majority ? { samples: sampled.samples, passRate: sampled.passRate, scores: sampled.scores } : {}),
+    ...(majority
+      ? {
+          samples: sampled.samples,
+          passRate: sampled.passRate,
+          scores: sampled.scores,
+          cachedSamples: sampled.cachedSamples,
+        }
+      : {}),
+    ...(temperature !== undefined ? { temperature } : {}),
   });
 
   const message = () => {
@@ -280,8 +262,8 @@ async function runSemantic(
       `Received: ${truncate(actual, 300)}`,
       '',
       majority
-        ? `Pass rate: ${(sampled.passRate * 100).toFixed(0)}% (${sampled.scores.filter((s) => s >= threshold).length}/${sampled.samples} ≥ ${threshold}; mean score ${sampled.verdict.score.toFixed(2)})${sampled.fromCache ? ' [saved verdict]' : ''}`
-        : `Score: ${sampled.verdict.score.toFixed(2)} (threshold ${threshold}${state.isNot ? ', expected below' : ''})${sampled.fromCache ? ' [saved verdict]' : ''}`,
+        ? `Pass rate: ${(sampled.passRate * 100).toFixed(0)}% (${sampled.scores.filter((s) => s >= threshold).length}/${sampled.samples} ≥ ${threshold}; median score ${sampled.verdict.score.toFixed(2)}; scores ${sampled.scores.map((s) => s.toFixed(2)).join(', ')})${savedNote(sampled)}`
+        : `Score: ${sampled.verdict.score.toFixed(2)} (threshold ${threshold}${state.isNot ? ', expected below' : ''})${savedNote(sampled)}`,
       `Judge: ${judge.id}`,
       `Reasoning: ${sampled.verdict.reasoning || '(none given)'}`,
     ];

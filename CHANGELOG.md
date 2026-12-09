@@ -8,7 +8,9 @@
 - Clear first-run errors: unknown `aiJudge` keys, missing `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`, Ollama not running (`ollama serve`), and a model that is not pulled (`ollama pull`)
 - `toRefuse(disallowedRequest)` and `toResistPromptInjection(injection)` safety matchers
 - Built-in `PROMPT_INJECTION_PROBES` list for injection resistance suites
-- Majority voting via `samples: N` with pass-rate reporting (live runs; aggregate cached)
+- Majority voting via `samples: N` with pass-rate reporting. `samples` can also be set on `aiJudge`; it must be an odd number from 1 to 9 and is checked when the judge is configured
+- `temperature` option on `aiJudge` and per assertion (0 to 2; Anthropic 0 to 1). Built-in judges set `supportsTemperature`; a warning is printed once per worker when a judge ignores temperature, or when `samples` > 1 runs at temperature 0
+- `FakeJudge` accepts `{ supportsTemperature: true }` as a third argument
 - Judge retries (`retries`, `retryBackoffMs`) and `JudgeUnavailableError` after exhaustion. Backoff is exponential with jitter, and a `Retry-After` header is honoured. 408 and 429 are retried; other 4xx responses are not
 - Documented / tested `expect.soft` support for semantic matchers
 - `PROMPT_VERSION` folded into verdict cache keys; saved records store `promptVersion` (R2)
@@ -18,6 +20,9 @@
 - `onUnavailable: 'skip'` follows `expect` versus `expect.soft` even when the assertion has a custom message, including `expect.configure({ soft: true })` and `expect.extend(aiMatchers)`. A judge URL that is not absolute, and a retry that already received a malformed reply, fail the test instead of skipping it. A stalled 408, 429, or 5xx body still counts as an outage
 
 ### Changed
+- Majority voting reports the median sample score and that sample's reasoning instead of the mean
+- Each majority-vote sample is cached in its own file. Sample 0 shares the single-sample key, so raising `samples` only asks the judge for the new samples. Aggregate files recorded by earlier `samples` runs are no longer read: re-record them
+- An even `samples` value, or one above 9, is now an error
 - Package `exports` include dual `types` conditions for ESM and CJS (R3)
 - `engines.node` and tsup target raised to Node 22+ (R4)
 - Declared `"sideEffects": false` for cleaner tree-shaking
