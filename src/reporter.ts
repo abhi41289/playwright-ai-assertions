@@ -159,6 +159,8 @@ export function summarize(
   unreadableAttachments = 0,
 ): RunSummary {
   const patternChecks = { total: 0, passed: 0, failed: 0 };
+  // Verdicts decided without a judge call (e.g. an empty safety reply): neither cached nor live.
+  let noCallVerdicts = 0;
   // `complete` counts live calls that reported both input and output tokens (for cost).
   const perJudge = new Map<string, { totals: Totals; latencies: number[]; complete: number }>();
 
@@ -191,6 +193,7 @@ export function summarize(
       // An empty judgeCalls list means no call was needed (e.g. an empty safety reply).
       // Only a record with no list at all, from an older version, lacks call data.
       else if (!Array.isArray(record.judgeCalls) && !record.judge.endsWith(NOT_CALLED_SUFFIX)) t.untracked++;
+      else noCallVerdicts++;
     }
     for (const call of calls) {
       t.liveCalls++;
@@ -246,16 +249,16 @@ export function summarize(
   if (anyCost) total.cost = { amount: costAmount, partial: costPartial || unpriced || total.untracked > 0 };
 
   // Untracked verdicts were live (not from the cache), so they rule out a replay claim.
+  // 'live' also covers runs whose only non-cached verdicts needed no judge call: those
+  // verdicts were neither replayed nor lost to an outage, so neither label would be true.
   const mode: RunSummary['mode'] =
-    total.liveCalls > 0 || total.untracked > 0
+    total.liveCalls > 0 || total.untracked > 0 || noCallVerdicts > 0
       ? 'live'
       : total.cacheHits > 0
         ? 'cache-only'
         : total.unavailable > 0
           ? 'unavailable'
-          : total.assertions > 0
-            ? 'live' // only verdicts that needed no judge call, e.g. empty safety replies
-            : 'none';
+          : 'none';
   return { ...total, mode, patternChecks, judges, unreadableAttachments };
 }
 

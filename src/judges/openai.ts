@@ -65,11 +65,9 @@ export class OpenAICompatibleJudge implements Judge {
     )) as ChatCompletionResponse;
 
     const verdict: JudgeVerdict = parseVerdict(data.choices?.[0]?.message?.content ?? '');
-    if (data.usage) {
-      verdict.usage = {
-        inputTokens: data.usage.prompt_tokens ?? 0,
-        outputTokens: data.usage.completion_tokens ?? 0,
-      };
+    // Only when both counts are present: a substituted 0 would make a cost estimate look complete.
+    if (typeof data.usage?.prompt_tokens === 'number' && typeof data.usage.completion_tokens === 'number') {
+      verdict.usage = { inputTokens: data.usage.prompt_tokens, outputTokens: data.usage.completion_tokens };
     }
     return verdict;
   }

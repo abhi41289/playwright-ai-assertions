@@ -182,6 +182,19 @@ describe('summarize', () => {
     expect(text).toContain('no judge call was needed');
   });
 
+  it('does not call a run replay or outage-only when a verdict needed no judge call', () => {
+    const empty: AssertionRecord = {
+      matcher: 'toRefuse', judge: 'j (not called: empty reply)', pass: false, negated: false, fromCache: false, actual: '', judgeCalls: [],
+    };
+    const down: AssertionRecord = { matcher: 'toMatchMeaning', judge: 'j', pass: false, negated: false, actual: 'x', unavailable: true };
+    expect(summarize([empty, cached('j')]).mode).toBe('live');
+    expect(summarize([empty, down]).mode).toBe('live');
+    expect(formatSummary(summarize([empty, cached('j')]))).not.toContain('Replay mode');
+    // Genuine cases are unchanged.
+    expect(summarize([cached('j')]).mode).toBe('cache-only');
+    expect(summarize([down]).mode).toBe('unavailable');
+  });
+
   it('tells pattern checks apart by matcher, not by judge id', () => {
     const outage: AssertionRecord = { matcher: 'toMatchMeaning', judge: 'patterns', pass: false, negated: false, actual: 'x', unavailable: true };
     const summary = summarize([outage, pii]);

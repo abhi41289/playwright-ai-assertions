@@ -61,6 +61,7 @@ export class OllamaJudge implements Judge {
     }
 
     const verdict: JudgeVerdict = parseVerdict(data.message?.content ?? '');
+    // Ollama leaves out prompt_eval_count when the whole prompt was already in its cache, so 0 is the real count there.
     if (data.prompt_eval_count !== undefined || data.eval_count !== undefined) {
       verdict.usage = { inputTokens: data.prompt_eval_count ?? 0, outputTokens: data.eval_count ?? 0 };
     }

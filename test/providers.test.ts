@@ -156,6 +156,25 @@ describe('OpenAICompatibleJudge', () => {
     expect(verdict).toEqual({ score: 0.2, reasoning: 'different', usage: { inputTokens: 50, outputTokens: 9 } });
   });
 
+  it('leaves usage out when the service reports only one token count', async () => {
+    mockFetch(200, {
+      choices: [{ message: { content: '{"score":0.2,"reasoning":"x"}' } }],
+      usage: { completion_tokens: 5 },
+    });
+    const openai = await new OpenAICompatibleJudge({ apiKey: 'sk-test' }).evaluate(request);
+    expect(openai.usage).toBeUndefined();
+
+    mockFetch(200, { content: [{ type: 'text', text: '{"score":0.8,"reasoning":"x"}' }], usage: { output_tokens: 3 } });
+    const anthropic = await new AnthropicJudge({ apiKey: 'k' }).evaluate(request);
+    expect(anthropic.usage).toBeUndefined();
+
+    mockFetch(200, {
+      choices: [{ message: { content: '{"score":0.2,"reasoning":"x"}' } }],
+      usage: { prompt_tokens: 0, completion_tokens: 0 },
+    });
+    expect((await new OpenAICompatibleJudge({ apiKey: 'sk-test' }).evaluate(request)).usage).toEqual({ inputTokens: 0, outputTokens: 0 });
+  });
+
   it('rejects a base URL that is not absolute without calling the network', async () => {
     const fetch = vi.fn(async () => {
       throw new Error('fetch should not run');
