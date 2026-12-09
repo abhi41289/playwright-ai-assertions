@@ -105,6 +105,13 @@ describe('summarize', () => {
     expect(missingUsage.cost?.partial).toBe(true);
     expect(missingUsage.callsWithUsage).toBe(1);
 
+    // One-sided counts (e.g. from a hand-built or merged record) also make the cost a lower bound.
+    const oneSided = summarize([live('p:a', true, [{ latencyMs: 1, inputTokens: 1_000_000 }])], { prices });
+    expect(oneSided.cost).toEqual({ amount: 1, partial: true });
+    expect(oneSided.callsWithUsage).toBe(1);
+    const zeroIsReported = summarize([live('p:a', true, [{ latencyMs: 1, inputTokens: 10, outputTokens: 0 }])], { prices });
+    expect(zeroIsReported.cost?.partial).toBe(false);
+
     const unpriced = summarize(
       [live('p:a', true, [{ latencyMs: 1, inputTokens: 10, outputTokens: 10 }]), live('p:b', true, [{ latencyMs: 1 }])],
       { prices },
@@ -130,6 +137,20 @@ describe('summarize', () => {
   it('counts judge outages separately from pass and fail', () => {
     const summary = summarize([{ matcher: 'toMatchMeaning', judge: 'j', pass: false, negated: false, actual: 'a', unavailable: true }, live('j', true, [{ latencyMs: 1 }])]);
     expect(summary).toMatchObject({ assertions: 2, unavailable: 1, passed: 1, failed: 0, liveCalls: 1 });
+  });
+
+  it('does not call an outage-only run replay', () => {
+    const down: AssertionRecord = { matcher: 'toMatchMeaning', judge: 'j', pass: false, negated: false, actual: 'x', unavailable: true };
+    const summary = summarize([down, down]);
+    expect(summary.mode).toBe('unavailable');
+    expect(summary).toMatchObject({ assertions: 2, unavailable: 2, cacheHits: 0, liveCalls: 0 });
+    const text = formatSummary(summary);
+    expect(text).toContain('2 judged (0 passed, 0 failed, 2 skipped, judge unavailable)');
+    expect(text).toContain('The judge could not be reached for any assertion');
+    expect(text).not.toContain('Replay mode');
+
+    const mixed = formatSummary(summarize([down, cached('j')]));
+    expect(mixed).toContain('the judge was unreachable for 1 assertion(s)');
   });
 
   it('ignores bad numbers instead of poisoning totals', () => {

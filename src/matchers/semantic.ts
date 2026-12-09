@@ -238,8 +238,8 @@ async function runSemantic(
         pass: false,
         negated: state.isNot,
         threshold,
-        actual,
-        reference,
+        // No verdict to explain, so the texts are withheld: they may hold PII.
+        actual: '(withheld: judge unavailable)',
         unavailable: true,
       });
       skipBecauseJudgeIsDown(message);

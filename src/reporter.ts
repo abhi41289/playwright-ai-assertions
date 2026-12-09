@@ -71,10 +71,11 @@ export interface JudgeSummary extends Totals {
 export interface RunSummary extends Totals {
   /**
    * - `live`: at least one judge call was made.
-   * - `cache-only`: AI assertions ran but every verdict came from the cache (replay).
+   * - `cache-only`: no live calls; verdicts came from the cache (replay).
+   * - `unavailable`: no verdicts at all; every assertion hit a judge outage.
    * - `none`: no model-judged assertions ran.
    */
-  mode: 'live' | 'cache-only' | 'none';
+  mode: 'live' | 'cache-only' | 'unavailable' | 'none';
   /** Pattern-based checks such as `toNotLeakPII`. They never call a model. */
   patternChecks: { total: number; passed: number; failed: number };
   judges: JudgeSummary[];
@@ -149,7 +150,8 @@ export function summarize(
   unreadableAttachments = 0,
 ): RunSummary {
   const patternChecks = { total: 0, passed: 0, failed: 0 };
-  const perJudge = new Map<string, { totals: Totals; latencies: number[] }>();
+  // `complete` counts live calls that reported both input and output tokens (for cost).
+  const perJudge = new Map<string, { totals: Totals; latencies: number[]; complete: number }>();
 
   for (const record of records) {
     if (record.judge === PATTERN_JUDGE && record.judgeCalls === undefined) {
@@ -161,7 +163,7 @@ export function summarize(
 
     let entry = perJudge.get(record.judge);
     if (!entry) {
-      entry = { totals: emptyTotals(), latencies: [] };
+      entry = { totals: emptyTotals(), latencies: [], complete: 0 };
       perJudge.set(record.judge, entry);
     }
     const t = entry.totals;
@@ -181,6 +183,7 @@ export function summarize(
       if (latency !== undefined) entry.latencies.push(latency);
       const input = finite(call?.inputTokens);
       const output = finite(call?.outputTokens);
+      if (input !== undefined && output !== undefined) entry.complete++;
       if (input !== undefined || output !== undefined) {
         t.callsWithUsage++;
         t.inputTokens += input ?? 0;
@@ -196,13 +199,13 @@ export function summarize(
   let costAmount = 0;
   let costPartial = false;
 
-  for (const [judge, { totals, latencies }] of [...perJudge].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [judge, { totals, latencies, complete }] of [...perJudge].sort(([a], [b]) => a.localeCompare(b))) {
     totals.latency = latencyStats(latencies);
     const price = findPrice(options.prices, judge);
     if (price && totals.liveCalls > 0) {
       const amount =
         (totals.inputTokens / 1_000_000) * price.inputPerMTok + (totals.outputTokens / 1_000_000) * price.outputPerMTok;
-      totals.cost = { amount, partial: totals.callsWithUsage < totals.liveCalls };
+      totals.cost = { amount, partial: complete < totals.liveCalls };
       anyCost = true;
       costAmount += amount;
       costPartial ||= totals.cost.partial;
@@ -225,7 +228,16 @@ export function summarize(
   const unpriced = judges.some((j) => j.liveCalls > 0 && j.cost === undefined);
   if (anyCost) total.cost = { amount: costAmount, partial: costPartial || unpriced };
 
-  const mode: RunSummary['mode'] = total.liveCalls > 0 ? 'live' : total.assertions > 0 ? 'cache-only' : 'none';
+  const mode: RunSummary['mode'] =
+    total.liveCalls > 0
+      ? 'live'
+      : total.cacheHits > 0
+        ? 'cache-only'
+        : total.unavailable > 0
+          ? 'unavailable'
+          : total.assertions > 0
+            ? 'cache-only'
+            : 'none';
   return { ...total, mode, patternChecks, judges, unreadableAttachments };
 }
 
@@ -302,7 +314,14 @@ export function formatSummary(summary: RunSummary, options: Pick<AIAssertionsRep
 
   if (summary.mode === 'cache-only') {
     lines.push(
-      '  Replay mode: every verdict came from the cache (.ai-judge-cache), so no judge was called.',
+      summary.unavailable
+        ? `  Replay mode: every verdict came from the cache (.ai-judge-cache); the judge was unreachable for ${summary.unavailable} assertion(s).`
+        : '  Replay mode: every verdict came from the cache (.ai-judge-cache), so no judge was called.',
+      '  There is no latency, token or cost data for this run.',
+    );
+  } else if (summary.mode === 'unavailable') {
+    lines.push(
+      '  The judge could not be reached for any assertion, so no verdicts were made.',
       '  There is no latency, token or cost data for this run.',
     );
   } else {
