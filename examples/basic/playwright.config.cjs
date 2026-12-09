@@ -5,7 +5,8 @@ const { FakeJudge } = require('playwright-ai-assertions');
 module.exports = defineConfig({
   testDir: '.',
   testMatch: 'basic.spec.cjs',
-  reporter: 'list',
+  // The AI assertions summary prints after the list output; see the README "Reporter" section.
+  reporter: [['list'], ['playwright-ai-assertions/reporter']],
   use: {
     aiJudge: {
       judge: new FakeJudge({ score: 0.95, reasoning: 'example: meaning matches' }),

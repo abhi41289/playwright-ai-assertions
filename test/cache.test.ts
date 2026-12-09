@@ -27,6 +27,21 @@ function judgeWithPrompt(promptVersion: string, fallback = { score: 0.9, reasoni
 }
 
 describe('judgeWithCache', () => {
+  it('measures latency for live calls only', async () => {
+    const slow: Judge = {
+      id: 'slow',
+      evaluate: () => new Promise((done) => setTimeout(() => done({ score: 1, reasoning: 'ok' }), 25)),
+    };
+    const first = await judgeWithCache(slow, request, 'record', dir);
+    const second = await judgeWithCache(slow, request, 'record', dir);
+    const off = await judgeWithCache(slow, request, 'off', dir);
+
+    expect(first.latencyMs).toBeGreaterThanOrEqual(20);
+    expect(second.fromCache).toBe(true);
+    expect(second.latencyMs).toBeUndefined();
+    expect(off.latencyMs).toBeGreaterThanOrEqual(20);
+  });
+
   it('record: calls the judge once, then reuses the saved verdict', async () => {
     const judge = new FakeJudge({ score: 0.9, reasoning: 'ok' });
     const first = await judgeWithCache(judge, request, 'record', dir);

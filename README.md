@@ -211,6 +211,8 @@ export default defineConfig<AiJudgeWorkerOptions>({
 2. Commit that folder.
 3. In CI use `cache: 'replay'`. Saved verdicts are reused with no model needed. If the app's text changes, the assertion fails with a clear "no saved verdict" message, telling you to re-record.
 
+Saved verdicts contain the text under test and the reference. In record mode each sample is saved as soon as it finishes, even if a later sample fails. Review `.ai-judge-cache/` before you commit or upload it, and use test data without real personal details.
+
 The cache key includes the judge model, the task, the text, the reference, the built-in prompt version, a non-zero temperature and, for majority voting, the sample number, so changing any of them triggers a fresh judgement. Custom judges can set `promptVersion` for the same behaviour; otherwise they key only on `id`. For a custom judge that does not declare `defaultTemperature`, an explicit `temperature: 0` is also part of the key (its default may not be 0), so add it and re-record before replaying in CI.
 
 ## Majority voting
@@ -227,6 +229,58 @@ await expect(reply).toSatisfy('does not ask for the OTP', { samples: 5, temperat
 - Each sample is saved in its own cache file, so a replay gives the same votes. Raising `samples` later and running once in `record` mode only calls the judge for the new samples; `replay` fails on a sample that was never recorded.
 
 Voting makes a verdict steadier; it does not make the judge more correct. Treat it as extra evidence, like any semantic check.
+
+## Reporter: judge calls, latency, tokens and cost
+
+Add the reporter next to your usual one to see what the AI checks cost at the end of every run:
+
+```ts
+// playwright.config.ts
+export default defineConfig<AiJudgeWorkerOptions>({
+  reporter: [
+    ['list'],
+    ['playwright-ai-assertions/reporter', {
+      // Optional. Your own prices per million tokens, keyed by judge id or model name.
+      prices: { 'gpt-4o-mini': { inputPerMTok: 0.15, outputPerMTok: 0.6 } },
+      // Optional. Also write the summary as JSON, for dashboards.
+      outputFile: 'test-results/ai-assertions.json',
+    }],
+  ],
+});
+```
+
+```
+AI assertions summary
+  Assertions      12 judged (11 passed, 1 failed)
+  Pattern checks  3 (3 passed, 0 failed; no model call)
+  Judge calls     9 live, 4 answered from cache
+  Latency         p50 640 ms, p95 1.84 s, max 2.10 s (live calls only)
+  Tokens          10,812 in, 1,107 out, 11,919 total
+  Est. cost       $0.0023 (from your prices; an estimate, not a bill)
+
+  Judge                          Assertions  Pass  Fail  Live calls  Cached  Tokens in  Tokens out     p50     p95  Est. cost
+  openai-compatible:gpt-4o-mini          12    11     1           9       4     10,812       1,107  640 ms  1.84 s    $0.0023
+```
+
+The numbers above are illustrative. What it counts:
+
+- **Assertions** are the model-judged matchers. `toNotLeakPII` is listed apart, because it never calls a model. A test skipped by `onUnavailable: 'skip'` is shown as "skipped, judge unavailable". Samples that finished before the outage still count as live calls.
+- **Live calls** are judge evaluations in this run. `samples: 3` makes three. A verdict from `.ai-judge-cache` makes none. Retries inside one evaluation (`retries`) do not add to the count, so the number of HTTP requests can be higher; their time is included in that call's latency.
+- Verdicts recorded by an older version of this package (for example in a merged blob report) have no call data. They are shown as **untracked**, and the totals are marked incomplete.
+- **Latency** is the wall-clock time of each live call, including retries and backoff, as p50/p95 (nearest rank) and max.
+- **Tokens** are what the judge service reported (Ollama, OpenAI-compatible and Anthropic all do). A custom judge that returns no `usage` shows "not reported".
+- **Cost** appears only for judges you priced. There is no built-in price table, because prices change. It is shown as `≥` when some calls had no token counts or no price. Local Ollama runs are free, so leave them out or price them at 0.
+- Every test attempt counts, retries included, because those calls really happened.
+- In **replay** mode (every verdict from the cache), the summary says so and shows no latency, token or cost figures.
+
+| Option | Default | Notes |
+|---|---|---|
+| `prices` | none | `{ [judgeIdOrModel]: { inputPerMTok, outputPerMTok } }` |
+| `currency` | `'$'` | Text shown before cost figures |
+| `outputFile` | none | JSON summary, with `run` (Playwright status, start time, duration) so a dashboard can check it belongs to the run it expects. A relative path is resolved from the config file's folder. Use one path per run or job |
+| `silent` | `false` | Skip the printed table (with `outputFile`) |
+
+The reporter reads the `ai-judge · <matcher>` JSON attachments each assertion adds to the test (the same ones shown in the HTML report), so it also works with `npx playwright merge-reports` over sharded blob reports. If it is your only reporter, Playwright still adds its default progress output. `summarize`, `formatSummary` and the `AssertionRecord` type are exported from `playwright-ai-assertions/reporter` for custom dashboards.
 
 ## Use your own `test` or `expect`
 

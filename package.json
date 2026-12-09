@@ -37,7 +37,24 @@
         "default": "./dist/index.cjs"
       }
     },
+    "./reporter": {
+      "import": {
+        "types": "./dist/reporter.d.ts",
+        "default": "./dist/reporter.js"
+      },
+      "require": {
+        "types": "./dist/reporter.d.cts",
+        "default": "./dist/reporter.cjs"
+      }
+    },
     "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "reporter": [
+        "./dist/reporter.d.cts"
+      ]
+    }
   },
   "files": [
     "dist"

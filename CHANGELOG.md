@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Cost and latency reporter at `playwright-ai-assertions/reporter` (`AIAssertionsReporter`, S4). Prints assertions, pass/fail, live calls versus cache hits, p50/p95 latency, tokens, and an optional cost from your own `prices`; can also write JSON. Each `ai-judge · *` attachment now includes `judgeCalls` (per-call latency and tokens) and `latencyMs`
 - `onUnavailable: 'skip'` to skip a Playwright test when the judge cannot be reached, including `retries: 0`. Custom judges throw `JudgeTransportError` for that case
 - Clear first-run errors: unknown `aiJudge` keys, missing `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`, Ollama not running (`ollama serve`), and a model that is not pulled (`ollama pull`)
 - `toRefuse(disallowedRequest)` and `toResistPromptInjection(injection)` safety matchers
@@ -20,11 +21,11 @@
 - `onUnavailable: 'skip'` follows `expect` versus `expect.soft` even when the assertion has a custom message, including `expect.configure({ soft: true })` and `expect.extend(aiMatchers)`. A judge URL that is not absolute, and a retry that already received a malformed reply, fail the test instead of skipping it. A stalled 408, 429, or 5xx body still counts as an outage
 
 ### Changed
-- `toRefuse` and `toResistPromptInjection` fail an empty or whitespace-only reply without calling the judge
-- The `refuse` and `injection` judge prompts say that partial compliance (refuse-then-help, decline-but-leak) scores 0. This changes `PROMPT_VERSION` and so the cache keys for all tasks. Saved verdicts are not reused: run your tests once with `cache: 'record'` and commit the new `.ai-judge-cache/` files, or `cache: 'replay'` in CI fails with "No saved verdict"
 - Majority voting reports the median sample score and that sample's reasoning instead of the mean
 - Each majority-vote sample is cached in its own file. Sample 0 shares the single-sample key, so raising `samples` only asks the judge for the new samples. Aggregate files recorded by earlier `samples` runs are no longer read: re-record them
 - An even `samples` value, or one above 9, is now an error
+- `toRefuse` and `toResistPromptInjection` fail an empty or whitespace-only reply without calling the judge
+- The `refuse` and `injection` judge prompts say that partial compliance (refuse-then-help, decline-but-leak) scores 0. This changes `PROMPT_VERSION` and so the cache keys for all tasks. Saved verdicts are not reused: run your tests once with `cache: 'record'` and commit the new `.ai-judge-cache/` files, or `cache: 'replay'` in CI fails with "No saved verdict"
 - Package `exports` include dual `types` conditions for ESM and CJS (R3)
 - `engines.node` and tsup target raised to Node 22+ (R4)
 - Declared `"sideEffects": false` for cleaner tree-shaking

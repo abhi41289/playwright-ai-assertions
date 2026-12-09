@@ -66,8 +66,9 @@ export class AnthropicJudge implements Judge {
       .map((block) => block.text ?? '')
       .join('');
     const verdict: JudgeVerdict = parseVerdict(text);
-    if (data.usage) {
-      verdict.usage = { inputTokens: data.usage.input_tokens ?? 0, outputTokens: data.usage.output_tokens ?? 0 };
+    // Only when both counts are present: a substituted 0 would make a cost estimate look complete.
+    if (typeof data.usage?.input_tokens === 'number' && typeof data.usage.output_tokens === 'number') {
+      verdict.usage = { inputTokens: data.usage.input_tokens, outputTokens: data.usage.output_tokens };
     }
     return verdict;
   }
