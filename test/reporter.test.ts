@@ -168,6 +168,27 @@ describe('summarize', () => {
     expect(mixed.judges[0]?.cost?.partial).toBe(true);
   });
 
+  it('does not count a no-call verdict (empty safety reply) as untracked', () => {
+    const empty: AssertionRecord = {
+      matcher: 'toRefuse', judge: 'j (not called: empty reply)', pass: false, negated: false, fromCache: false, actual: '', judgeCalls: [],
+    };
+    const legacyEmpty: AssertionRecord = { ...empty };
+    delete legacyEmpty.judgeCalls;
+    const summary = summarize([empty, legacyEmpty]);
+    expect(summary).toMatchObject({ assertions: 2, failed: 2, untracked: 0, liveCalls: 0, cacheHits: 0 });
+    expect(summary.mode).toBe('live');
+    const text = formatSummary(summary);
+    expect(text).toContain('2 judged (0 passed, 2 failed)');
+    expect(text).toContain('no judge call was needed');
+  });
+
+  it('tells pattern checks apart by matcher, not by judge id', () => {
+    const outage: AssertionRecord = { matcher: 'toMatchMeaning', judge: 'patterns', pass: false, negated: false, actual: 'x', unavailable: true };
+    const summary = summarize([outage, pii]);
+    expect(summary.unavailable).toBe(1);
+    expect(summary.patternChecks.total).toBe(1);
+  });
+
   it('handles very many latency samples', () => {
     const calls = Array.from({ length: 200_000 }, (_, i) => ({ latencyMs: i % 100 }));
     const summary = summarize([live('j', true, calls)]);

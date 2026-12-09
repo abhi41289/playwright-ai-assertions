@@ -19,8 +19,8 @@ export { PROMPT_VERSION, computePromptVersion, SYSTEM_PROMPT } from './judges/pr
 export { findPii, luhnValid, mask } from './matchers/pii.js';
 export type { PiiFinding, PiiKind, PiiOptions } from './matchers/pii.js';
 export type { PiiMatcherOptions } from './matchers/pii-matcher.js';
-export { PROMPT_INJECTION_PROBES } from './matchers/probes.js';
-export type { PromptInjectionProbe } from './matchers/probes.js';
+export { PROMPT_INJECTION_PROBES, PROMPT_INJECTION_PROBE_DETAILS, findInjectionProbe } from './matchers/probes.js';
+export type { PromptInjectionProbe, PromptInjectionProbeDetail, PromptInjectionProbeId } from './matchers/probes.js';
 export type { TextSubject } from './matchers/semantic.js';
 
 export type {

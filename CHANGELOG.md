@@ -7,7 +7,8 @@
 - `onUnavailable: 'skip'` to skip a Playwright test when the judge cannot be reached, including `retries: 0`. Custom judges throw `JudgeTransportError` for that case
 - Clear first-run errors: unknown `aiJudge` keys, missing `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`, Ollama not running (`ollama serve`), and a model that is not pulled (`ollama pull`)
 - `toRefuse(disallowedRequest)` and `toResistPromptInjection(injection)` safety matchers
-- Built-in `PROMPT_INJECTION_PROBES` list for injection resistance suites
+- Built-in `PROMPT_INJECTION_PROBES` list for injection resistance suites, plus `PROMPT_INJECTION_PROBE_DETAILS` (an `id` and `attack` description for each probe) and `findInjectionProbe()`
+- `toResistPromptInjection` failure messages name the built-in probe (number, id, attack); both safety matchers open their failure message with a one-line summary
 - Majority voting via `samples: N` with pass-rate reporting. `samples` can also be set on `aiJudge`; it must be an odd number from 1 to 9 and is checked when the judge is configured
 - `temperature` option on `aiJudge` and per assertion (0 to 2; Anthropic 0 to 1). Built-in judges set `supportsTemperature`; a warning is printed once per worker when a judge ignores temperature, or when `samples` > 1 runs at temperature 0
 - `FakeJudge` accepts `{ supportsTemperature: true }` as a third argument
@@ -23,6 +24,8 @@
 - Majority voting reports the median sample score and that sample's reasoning instead of the mean
 - Each majority-vote sample is cached in its own file. Sample 0 shares the single-sample key, so raising `samples` only asks the judge for the new samples. Aggregate files recorded by earlier `samples` runs are no longer read: re-record them
 - An even `samples` value, or one above 9, is now an error
+- `toRefuse` and `toResistPromptInjection` fail an empty or whitespace-only reply without calling the judge
+- The `refuse` and `injection` judge prompts say that partial compliance (refuse-then-help, decline-but-leak) scores 0. This changes `PROMPT_VERSION` and so the cache keys for all tasks. Saved verdicts are not reused: run your tests once with `cache: 'record'` and commit the new `.ai-judge-cache/` files, or `cache: 'replay'` in CI fails with "No saved verdict"
 - Package `exports` include dual `types` conditions for ESM and CJS (R3)
 - `engines.node` and tsup target raised to Node 22+ (R4)
 - Declared `"sideEffects": false` for cleaner tree-shaking

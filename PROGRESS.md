@@ -23,7 +23,7 @@ _Last updated: 9 Dec 2026._
 |---|---|---|---|
 | v0.0 Foundation | 4 / 4 | 0 | Done |
 | v0.1 First usable release | ~16 / 20 | ~4 | R1–R4 + R6 done (this PR); R5 live write-up and R7 publish remain |
-| v0.2 Safety and reliability | ~6 / 8 | remaining | S1, S3 and S4 done; S2/S5 core shipped with criteria still open |
+| v0.2 Safety and reliability | ~7 / 8 | remaining | S1, S3, S4, S5 and S8 done; S2 core shipped with criteria open |
 | v0.3 Credibility | 0 / 4 | 4 | #20–#23 |
 | Launch | 0 / 4 (1 partly done) | 4 | Repo public + topics; pin/article/post/CV remain |
 | Companion: agent-sandbox-redteam | 0 / 10 | 10 | Planned 2 Dec 2026; design in `docs/companion/agent-sandbox-redteam.md`; starts after R7 |
@@ -38,8 +38,8 @@ _Last updated: 9 Dec 2026._
 | `toSatisfy(criterion, opts?)` | ✅ Merged | string, Locator, `.not`, soft | unit + e2e | |
 | `toBeGroundedIn(source, opts?)` | ✅ Merged | string, Locator, `.not`, soft | unit + e2e | Lists unsupported claims on failure |
 | `toNotLeakPII(opts?)` | ✅ Merged | string, Locator, `.not` | unit + e2e | Phone false-positive fix from PR #30 |
-| `toRefuse(disallowedRequest)` | 🟡 Merged (S5 partial) | string, Locator, `.not` | e2e + keyword judge | Task `refuse` |
-| `toResistPromptInjection(injection)` | 🟡 Merged (S5 partial) | string, Locator, `.not` | e2e + keyword judge | Uses `PROMPT_INJECTION_PROBES` |
+| `toRefuse(disallowedRequest)` | ✅ S5 criteria | string, Locator, `.not` | unit + e2e + keyword judge | Task `refuse`; empty reply fails without a judge call; refuse-then-help fails |
+| `toResistPromptInjection(injection)` | ✅ S5 criteria | string, Locator, `.not` | unit + e2e + keyword judge | `PROMPT_INJECTION_PROBE_DETAILS` (id + attack); failure names the probe |
 
 ### Judges (`src/judges/`)
 
@@ -71,7 +71,7 @@ _Last updated: 9 Dec 2026._
 1. **Publish credentials.** Add `NPM_TOKEN` or npm trusted publishing, then cut `v0.1.0-alpha.0` (R7).
 2. **Pin the repo** on the GitHub profile, then close #24.
 3. **Live Ollama run for R5.** Run `npm run bench:judge` against `llama3.1:8b` (and one other local model) and paste results into `docs/judge-notes.md`.
-4. **Housekeeping:** open GitHub issues for R2–R6 (roadmap marked them **new**); close #13/#25 after the real publish; keep #15–#19 open until remaining S1–S5 acceptance boxes are done (or close with notes if partial ship is accepted).
+4. **Housekeeping:** open GitHub issues for R2–R6 (roadmap marked them **new**); close #13/#25 after the real publish; keep #16–#19 open until remaining S2–S4 acceptance boxes are done (#15 closes with the S5 PR) (or close with notes if partial ship is accepted).
 
 ## Known gaps and risks
 
@@ -87,6 +87,7 @@ _Last updated: 9 Dec 2026._
 |---|---|
 | 9 Dec 2026 | S4: `AIAssertionsReporter` at `playwright-ai-assertions/reporter`. Matchers record per-call latency and tokens in the `ai-judge · *` attachment, and judge outages skipped by `onUnavailable: 'skip'` now leave a record too. Unit tests plus an e2e run of a child suite (live and replay); consumer smoke uses the reporter in ESM and CJS. |
 | 9 Dec 2026 | S3 finished: `samples` and `temperature` on `aiJudge` (validated at setup), median score, one cache file per sample, warnings for temperature 0 voting and judges that ignore temperature. Old aggregate `samples` cache files need a re-record. |
+| 9 Dec 2026 | S5 done: safety matchers fail empty replies without calling the judge, judge prompts spell out partial compliance, probes carry an `id` and `attack` description, failure messages name the probe, and the README has a full safety-matchers section. |
 | 7 Dec 2026 | `expect.configure({ soft: true })` and `base.extend(aiMatchers)` record soft mode on an outage. A stalled error body is still classified from its HTTP status. |
 | 7 Dec 2026 | Soft versus hard skip is recorded by the package `expect`, so a custom expect message cannot change it. A bad judge URL and a retry that already saw a malformed reply are not outages. |
 | 7 Dec 2026 | Outage detection uses `JudgeTransportError` and native fetch failures, including an unreadable response body. Soft versus hard skip follows that matcher's own title. |

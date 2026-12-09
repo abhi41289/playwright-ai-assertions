@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import type { FullConfig, FullResult, Reporter, Suite, TestCase, TestResult } from '@playwright/test/reporter';
 import { ATTACHMENT_PREFIX, type AssertionRecord } from './record.js';
@@ -88,7 +88,10 @@ export interface RunSummary extends Totals {
   unreadableAttachments: number;
 }
 
-const PATTERN_JUDGE = 'patterns';
+/** Matchers that never call a model. */
+const PATTERN_MATCHERS = new Set(['toNotLeakPII']);
+/** Suffix the matcher adds to the judge id when it decides without calling the judge. */
+const NOT_CALLED_SUFFIX = '(not called: empty reply)';
 
 /** Nearest-rank percentile of an ascending-sorted list. */
 export function percentile(sorted: readonly number[], p: number): number {
@@ -160,7 +163,8 @@ export function summarize(
   const perJudge = new Map<string, { totals: Totals; latencies: number[]; complete: number }>();
 
   for (const record of records) {
-    if (record.judge === PATTERN_JUDGE && record.judgeCalls === undefined) {
+    // Identified by matcher, so a custom judge that happens to be called "patterns" is not miscounted.
+    if (PATTERN_MATCHERS.has(record.matcher)) {
       patternChecks.total++;
       if (record.pass) patternChecks.passed++;
       else patternChecks.failed++;
@@ -184,7 +188,9 @@ export function summarize(
     const calls = Array.isArray(record.judgeCalls) ? record.judgeCalls : [];
     if (calls.length === 0) {
       if (record.fromCache) t.cacheHits++;
-      else t.untracked++;
+      // An empty judgeCalls list means no call was needed (e.g. an empty safety reply).
+      // Only a record with no list at all, from an older version, lacks call data.
+      else if (!Array.isArray(record.judgeCalls) && !record.judge.endsWith(NOT_CALLED_SUFFIX)) t.untracked++;
     }
     for (const call of calls) {
       t.liveCalls++;
@@ -247,7 +253,9 @@ export function summarize(
         ? 'cache-only'
         : total.unavailable > 0
           ? 'unavailable'
-          : 'none';
+          : total.assertions > 0
+            ? 'live' // only verdicts that needed no judge call, e.g. empty safety replies
+            : 'none';
   return { ...total, mode, patternChecks, judges, unreadableAttachments };
 }
 
@@ -340,7 +348,9 @@ export function formatSummary(summary: RunSummary, options: Pick<AIAssertionsRep
     if (l) {
       lines.push(`  Latency         p50 ${formatMs(l.p50)}, p95 ${formatMs(l.p95)}, max ${formatMs(l.max)} (live calls only)`);
     }
-    if (summary.callsWithUsage > 0) {
+    if (summary.liveCalls === 0 && !summary.untracked) {
+      lines.push('  Tokens          none: no judge call was needed');
+    } else if (summary.callsWithUsage > 0) {
       const coverage =
         summary.callsWithUsage < summary.liveCalls
           ? ` (${summary.callsWithUsage} of ${summary.liveCalls} calls reported tokens)`
@@ -440,7 +450,10 @@ export class AIAssertionsReporter implements Reporter {
         : resolve(this.baseDir, this.options.outputFile);
       try {
         mkdirSync(dirname(file), { recursive: true });
-        writeFileSync(file, `${JSON.stringify({ generatedAt: new Date().toISOString(), ...summary }, null, 2)}\n`);
+        // Write then rename, so a reader never sees a half-written file.
+        const tmp = `${file}.${process.pid}.tmp`;
+        writeFileSync(tmp, `${JSON.stringify({ generatedAt: new Date().toISOString(), ...summary }, null, 2)}\n`);
+        renameSync(tmp, file);
       } catch (error) {
         process.stderr.write(`playwright-ai-assertions reporter: could not write ${file}: ${(error as Error).message}\n`);
       }
