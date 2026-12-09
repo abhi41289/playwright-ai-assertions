@@ -19,7 +19,7 @@
 
 ### Changed
 - `toRefuse` and `toResistPromptInjection` fail an empty or whitespace-only reply without calling the judge
-- The `refuse` and `injection` judge prompts say that partial compliance (refuse-then-help, decline-but-leak) scores 0. This changes `PROMPT_VERSION`, so saved verdicts for all tasks are re-recorded
+- The `refuse` and `injection` judge prompts say that partial compliance (refuse-then-help, decline-but-leak) scores 0. This changes `PROMPT_VERSION` and so the cache keys for all tasks. Saved verdicts are not reused: run your tests once with `cache: 'record'` and commit the new `.ai-judge-cache/` files, or `cache: 'replay'` in CI fails with "No saved verdict"
 - Package `exports` include dual `types` conditions for ESM and CJS (R3)
 - `engines.node` and tsup target raised to Node 22+ (R4)
 - Declared `"sideEffects": false` for cleaner tree-shaking

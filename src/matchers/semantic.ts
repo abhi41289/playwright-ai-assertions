@@ -275,7 +275,8 @@ async function runSemantic(
   }
 
   const majority = sampled.samples > 1;
-  const pass = majority ? sampled.passRate > 0.5 : sampled.verdict.score >= threshold;
+  // An empty safety reply fails at any threshold, including 0.
+  const pass = emptyVerdict ? false : majority ? sampled.passRate > 0.5 : sampled.verdict.score >= threshold;
   const judgeId = emptyVerdict ? `${judge.id} (not called: empty reply)` : judge.id;
   await attachToReport({
     matcher: matcherName,
