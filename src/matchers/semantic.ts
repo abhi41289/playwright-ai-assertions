@@ -63,6 +63,8 @@ async function evaluateWithSamples(
   request: JudgeRequest,
   options: SemanticMatcherOptions,
   threshold: number,
+  /** Filled as live calls complete, so the caller still has them if a later sample fails. */
+  completedCalls: JudgeCallRecord[] = [],
 ): Promise<SampledVerdict> {
   const samples = getSamples(options.samples);
   const mode = getCacheMode(options.cache);
@@ -70,7 +72,12 @@ async function evaluateWithSamples(
 
   const results: CachedVerdict[] = [];
   for (let index = 0; index < samples; index++) {
-    results.push(await judgeWithCache(judge, request, mode, dir, { extras: sampleCacheExtras(index) }));
+    const result = await judgeWithCache(judge, request, mode, dir, {
+      extras: sampleCacheExtras(index),
+      ...(samples > 1 ? { label: `sample ${index + 1} of ${samples}` } : {}),
+    });
+    results.push(result);
+    if (!result.fromCache) completedCalls.push(callRecord(result.verdict, result.latencyMs));
   }
   const cachedSamples = results.filter((r) => r.fromCache).length;
   const verdicts = results.map((r) => r.verdict);
@@ -83,7 +90,7 @@ async function evaluateWithSamples(
     samples,
     passRate,
     scores,
-    calls: results.filter((r) => !r.fromCache).map((r) => callRecord(r.verdict, r.latencyMs)),
+    calls: completedCalls,
   };
   if (samples === 1) return { verdict: verdicts[0]!, ...base };
   return { verdict: aggregate(verdicts, passCount, threshold), ...base };
@@ -245,10 +252,12 @@ async function runSemantic(
   const request: JudgeRequest = { task, actual, reference, ...(temperature !== undefined ? { temperature } : {}) };
   const emptyVerdict = actual.trim() === '' ? emptyReplyVerdict(task) : undefined;
   let sampled: SampledVerdict;
+  // Live calls that finished before a failure still cost time and tokens; the reporter counts them.
+  const completedCalls: JudgeCallRecord[] = [];
   try {
     sampled = emptyVerdict
       ? { verdict: emptyVerdict, fromCache: false, cachedSamples: 0, samples: 1, passRate: 0, scores: [0], calls: [] }
-      : await evaluateWithSamples(judge, request, { ...options, samples }, threshold);
+      : await evaluateWithSamples(judge, request, { ...options, samples }, threshold, completedCalls);
   } catch (error) {
     if (getOnUnavailable() === 'skip' && isAvailabilityFailure(error)) {
       const message = error instanceof Error ? error.message : String(error);
@@ -261,6 +270,7 @@ async function runSemantic(
         // No verdict to explain, so the texts are withheld: they may hold PII.
         actual: '(withheld: judge unavailable)',
         unavailable: true,
+        judgeCalls: completedCalls,
       });
       skipBecauseJudgeIsDown(message);
       return {

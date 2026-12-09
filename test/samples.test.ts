@@ -201,7 +201,10 @@ describe('per-sample cache', () => {
     await unlink(join(dir, `${cacheKey('fake', request, { sample: 2 })}.json`));
 
     configureJudge({ judge, cache: 'replay', cacheDir: dir, retries: 0 });
-    await expect(check({ samples: 3 })).rejects.toThrow(/No saved verdict.*sample 3/);
+    await expect(check({ samples: 3 })).rejects.toThrow(/No saved verdict.*sample 3 of 3/);
+
+    await unlink(join(dir, `${cacheKey('fake', request)}.json`));
+    await expect(check({ samples: 3 })).rejects.toThrow(/No saved verdict.*sample 1 of 3/);
   });
 });
 

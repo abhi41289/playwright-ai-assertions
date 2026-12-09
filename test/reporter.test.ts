@@ -209,6 +209,16 @@ describe('summarize', () => {
     expect(summary.latency?.p95).toBe(94);
   });
 
+  it('counts live samples that finished before an outage', () => {
+    const partial: AssertionRecord = {
+      matcher: 'toMatchMeaning', judge: 'j', pass: false, negated: false, actual: 'x', unavailable: true,
+      judgeCalls: [{ latencyMs: 12, inputTokens: 100, outputTokens: 10 }],
+    };
+    const summary = summarize([partial, cached('j')]);
+    expect(summary).toMatchObject({ mode: 'live', assertions: 2, unavailable: 1, passed: 1, failed: 0, liveCalls: 1, inputTokens: 100 });
+    expect(summary.latency?.p50).toBe(12);
+  });
+
   it('ignores bad numbers instead of poisoning totals', () => {
     const summary = summarize([
       live('j', true, [{ latencyMs: Number.NaN, inputTokens: -5 } as never, { latencyMs: 4, outputTokens: 2 }]),
@@ -323,11 +333,12 @@ describe('AIAssertionsReporter', () => {
     });
     reporter.onBegin({ configFile: join(dir, 'playwright.config.ts'), rootDir: dir } as never, {} as never);
     reporter.onTestEnd({} as never, result([attachment(live('j', true, [{ latencyMs: 9, inputTokens: 1000, outputTokens: 0 }]))]));
-    reporter.onEnd({ status: 'passed' } as never);
+    reporter.onEnd({ status: 'passed', startTime: new Date('2026-12-09T10:00:00Z'), duration: 1234 } as never);
 
     expect(write).not.toHaveBeenCalled();
     const json = JSON.parse(await readFile(join(dir, 'reports/ai.json'), 'utf8')) as Record<string, unknown>;
     expect(json).toMatchObject({ mode: 'live', assertions: 1, liveCalls: 1, inputTokens: 1000, cost: { amount: 0.001, partial: false } });
     expect(typeof json.generatedAt).toBe('string');
+    expect(json.run).toEqual({ status: 'passed', startedAt: '2026-12-09T10:00:00.000Z', durationMs: 1234 });
   });
 });

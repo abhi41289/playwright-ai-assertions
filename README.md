@@ -211,7 +211,9 @@ export default defineConfig<AiJudgeWorkerOptions>({
 2. Commit that folder.
 3. In CI use `cache: 'replay'`. Saved verdicts are reused with no model needed. If the app's text changes, the assertion fails with a clear "no saved verdict" message, telling you to re-record.
 
-The cache key includes the judge model, the task, the text, the reference, the built-in prompt version, a non-zero temperature and, for majority voting, the sample number, so changing any of them triggers a fresh judgement. Custom judges can set `promptVersion` for the same behaviour; otherwise they key only on `id`.
+Saved verdicts contain the text under test and the reference. In record mode each sample is saved as soon as it finishes, even if a later sample fails. Review `.ai-judge-cache/` before you commit or upload it, and use test data without real personal details.
+
+The cache key includes the judge model, the task, the text, the reference, the built-in prompt version, a non-zero temperature and, for majority voting, the sample number, so changing any of them triggers a fresh judgement. Custom judges can set `promptVersion` for the same behaviour; otherwise they key only on `id`. For a custom judge that does not declare `defaultTemperature`, an explicit `temperature: 0` is also part of the key (its default may not be 0), so add it and re-record before replaying in CI.
 
 ## Majority voting
 
@@ -262,7 +264,7 @@ AI assertions summary
 
 The numbers above are illustrative. What it counts:
 
-- **Assertions** are the model-judged matchers. `toNotLeakPII` is listed apart, because it never calls a model. A test skipped by `onUnavailable: 'skip'` is shown as "skipped, judge unavailable".
+- **Assertions** are the model-judged matchers. `toNotLeakPII` is listed apart, because it never calls a model. A test skipped by `onUnavailable: 'skip'` is shown as "skipped, judge unavailable". Samples that finished before the outage still count as live calls.
 - **Live calls** are judge evaluations in this run. `samples: 3` makes three. A verdict from `.ai-judge-cache` makes none. Retries inside one evaluation (`retries`) do not add to the count, so the number of HTTP requests can be higher; their time is included in that call's latency.
 - Verdicts recorded by an older version of this package (for example in a merged blob report) have no call data. They are shown as **untracked**, and the totals are marked incomplete.
 - **Latency** is the wall-clock time of each live call, including retries and backoff, as p50/p95 (nearest rank) and max.
@@ -275,7 +277,7 @@ The numbers above are illustrative. What it counts:
 |---|---|---|
 | `prices` | none | `{ [judgeIdOrModel]: { inputPerMTok, outputPerMTok } }` |
 | `currency` | `'$'` | Text shown before cost figures |
-| `outputFile` | none | JSON summary; a relative path is resolved from the config file's folder |
+| `outputFile` | none | JSON summary, with `run` (Playwright status, start time, duration) so a dashboard can check it belongs to the run it expects. A relative path is resolved from the config file's folder. Use one path per run or job |
 | `silent` | `false` | Skip the printed table (with `outputFile`) |
 
 The reporter reads the `ai-judge · <matcher>` JSON attachments each assertion adds to the test (the same ones shown in the HTML report), so it also works with `npx playwright merge-reports` over sharded blob reports. If it is your only reporter, Playwright still adds its default progress output. `summarize`, `formatSummary` and the `AssertionRecord` type are exported from `playwright-ai-assertions/reporter` for custom dashboards.

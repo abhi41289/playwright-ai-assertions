@@ -18,3 +18,18 @@ test('an unreachable judge is skipped and counted', async ({}, testInfo) => {
     throw new Error(`outage record should withhold texts: ${body}`);
   }
 });
+
+// Sample 1 answers, sample 2 hits an outage: the finished call must still be counted.
+let flakyCalls = 0;
+const flaky: Judge = {
+  id: 'fake:priced',
+  async evaluate() {
+    flakyCalls++;
+    if (flakyCalls > 1) throw new JudgeTransportError('Could not reach the fake judge');
+    return { score: 1, reasoning: 'ok', usage: { inputTokens: 100, outputTokens: 10 } };
+  },
+};
+
+test('a sample that finished before an outage is still counted', async () => {
+  await expect.soft('Ravi got it').toMatchMeaning('Ravi got it', { judge: flaky, samples: 3, temperature: 0.7 });
+});

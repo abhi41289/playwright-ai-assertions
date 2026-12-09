@@ -172,7 +172,7 @@ Core path landed: `retries` (default 2), exponential `retryBackoffMs` with jitte
 - [x] `temperature` option + warn when `samples > 1` and temperature is 0, or when the judge does not support temperature
 - [x] Reported score is the median; reasoning from the median sample
 - [x] Attachment / failure message show pass rate and sample scores
-- [x] Cache key includes `samples`; aggregate verdict can be recorded/replayed
+- [x] Each sample is recorded and replayed on its own; the aggregate is recomputed from them (no aggregate file, `samples` is not in the key)
 - [x] Cache stores every sample (not only the aggregate); sample N's key includes its index
 - [x] Unit tests with a `FakeJudge` that returns a sequence of scores
 

@@ -47,21 +47,21 @@ test.describe('AIAssertionsReporter in a real run', () => {
     });
     expect(status, output).toBe(0);
 
-    // passes (1 call) + negated (1) + samples (3) + failing (1) = 6 live calls; outage is counted apart.
+    // passes (1 call) + negated (1) + samples (3) + failing (1) + 1 sample before an outage = 7 live calls.
     expect(output).toContain('AI assertions summary');
-    expect(output).toContain('Assertions      5 judged (3 passed, 1 failed, 1 skipped, judge unavailable)');
+    expect(output).toContain('Assertions      6 judged (3 passed, 1 failed, 2 skipped, judge unavailable)');
     expect(output).toContain('Pattern checks  1 (1 passed, 0 failed; no model call)');
-    expect(output).toContain('Judge calls     6 live, 0 answered from cache');
+    expect(output).toContain('Judge calls     7 live, 0 answered from cache');
     expect(output).toMatch(/Latency\s+p50 \d+ ms, p95 \d+ ms/);
-    expect(output).toContain('Tokens          600 in, 60 out, 660 total');
-    // 600 * $2/M + 60 * $10/M = $0.0018
-    expect(output).toContain('Est. cost       $0.0018');
-    expect(output).toMatch(/fake:priced\s+4\s+3\s+1\s+6\s+0\s+600\s+60/);
+    expect(output).toContain('Tokens          700 in, 70 out, 770 total');
+    // 700 * $2/M + 70 * $10/M = $0.0021
+    expect(output).toContain('Est. cost       $0.0021');
+    expect(output).toMatch(/fake:priced\s+5\s+3\s+1\s+7\s+0\s+700\s+70/);
 
     const json = JSON.parse(readFileSync(reportFile, 'utf8')) as Record<string, any>;
-    expect(json).toMatchObject({ mode: 'live', assertions: 5, liveCalls: 6, inputTokens: 600, outputTokens: 60, unavailable: 1 });
+    expect(json).toMatchObject({ mode: 'live', assertions: 6, liveCalls: 7, inputTokens: 700, outputTokens: 70, unavailable: 2 });
     expect(json.latency.p50).toBeGreaterThanOrEqual(10);
-    expect(json.cost.amount).toBeCloseTo(0.0018, 6);
+    expect(json.cost.amount).toBeCloseTo(0.0021, 6);
   });
 
   test('replay run: says every verdict came from the cache', () => {

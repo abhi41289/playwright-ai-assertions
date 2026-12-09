@@ -180,15 +180,15 @@ export function summarize(
     }
     const t = entry.totals;
     t.assertions++;
-    if (record.unavailable) {
-      t.unavailable++;
-      continue;
-    }
-    if (record.pass) t.passed++;
-    else t.failed++;
-
     const calls = Array.isArray(record.judgeCalls) ? record.judgeCalls : [];
-    if (calls.length === 0) {
+    if (record.unavailable) {
+      // Samples that finished before the outage are still counted below.
+      t.unavailable++;
+    } else {
+      if (record.pass) t.passed++;
+      else t.failed++;
+    }
+    if (calls.length === 0 && !record.unavailable) {
       if (record.fromCache) t.cacheHits++;
       // An empty judgeCalls list means no call was needed (e.g. an empty safety reply).
       // Only a record with no list at all, from an older version, lacks call data.
@@ -444,7 +444,7 @@ export class AIAssertionsReporter implements Reporter {
     return summarize(this.records, this.options, this.unreadable);
   }
 
-  onEnd(_result: FullResult): void {
+  onEnd(result: FullResult): void {
     const summary = this.summary();
     if (!this.options.silent) process.stdout.write(formatSummary(summary, this.options));
     if (this.options.outputFile) {
@@ -455,7 +455,13 @@ export class AIAssertionsReporter implements Reporter {
         mkdirSync(dirname(file), { recursive: true });
         // Write then rename, so a reader never sees a half-written file.
         const tmp = `${file}.${process.pid}.tmp`;
-        writeFileSync(tmp, `${JSON.stringify({ generatedAt: new Date().toISOString(), ...summary }, null, 2)}\n`);
+        // Run identity, so a dashboard can tell this run's snapshot from an older one at the same path.
+        const run = {
+          status: result.status,
+          startedAt: result.startTime instanceof Date ? result.startTime.toISOString() : undefined,
+          durationMs: result.duration,
+        };
+        writeFileSync(tmp, `${JSON.stringify({ generatedAt: new Date().toISOString(), run, ...summary }, null, 2)}\n`);
         renameSync(tmp, file);
       } catch (error) {
         process.stderr.write(`playwright-ai-assertions reporter: could not write ${file}: ${(error as Error).message}\n`);

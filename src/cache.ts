@@ -28,6 +28,8 @@ export function cacheKey(judgeId: string, request: JudgeRequest, extras: Record<
 export interface JudgeWithCacheOptions {
   /** Extra fields folded into the cache key (e.g. `{ sample: 2 }` for the third majority-vote sample). */
   extras?: Record<string, unknown>;
+  /** Shown in a replay miss, e.g. 'sample 1 of 3'. Not part of the key. */
+  label?: string;
 }
 
 /**
@@ -55,7 +57,7 @@ export async function judgeWithCache(
     const saved = await readVerdict(file);
     if (saved) return { verdict: saved, fromCache: true, key };
     if (mode === 'replay') {
-      const sample = typeof extras.sample === 'number' ? `, sample ${extras.sample + 1}` : '';
+      const sample = options.label !== undefined ? `, ${options.label}` : '';
       throw new Error(
         `No saved verdict for this assertion (cache mode "replay", judge "${judge.id}"${sample}, key ${key}).\n` +
           `Run the tests once with cache: 'record' and a judge available, then commit the "${dir}" folder.\n` +
