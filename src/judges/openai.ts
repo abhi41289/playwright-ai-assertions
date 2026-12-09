@@ -9,6 +9,8 @@ export interface OpenAICompatibleJudgeOptions {
   /** Default: OPENAI_API_KEY env var. Optional for local servers such as LM Studio. */
   apiKey?: string;
   requestTimeout?: number;
+  /** Default sampling temperature. Default 0. A request's own `temperature` overrides it. */
+  temperature?: number;
 }
 
 interface ChatCompletionResponse {
@@ -20,10 +22,13 @@ interface ChatCompletionResponse {
 export class OpenAICompatibleJudge implements Judge {
   readonly id: string;
   readonly promptVersion = PROMPT_VERSION;
+  readonly supportsTemperature = true;
   private readonly model: string;
   private readonly baseUrl: string;
   private readonly apiKey: string | undefined;
   private readonly timeout: number;
+  /** Temperature used when a request does not set one. */
+  readonly defaultTemperature: number;
 
   constructor(options: OpenAICompatibleJudgeOptions = {}) {
     this.model = options.model ?? 'gpt-4o-mini';
@@ -31,6 +36,7 @@ export class OpenAICompatibleJudge implements Judge {
     assertAbsoluteHttpUrl(this.baseUrl, 'OpenAI-compatible baseUrl');
     this.apiKey = options.apiKey ?? process.env.OPENAI_API_KEY;
     this.timeout = options.requestTimeout ?? 60_000;
+    this.defaultTemperature = options.temperature ?? 0;
     this.id = `openai-compatible:${this.model}`;
   }
 
@@ -46,7 +52,7 @@ export class OpenAICompatibleJudge implements Judge {
       `${this.baseUrl}/chat/completions`,
       {
         model: this.model,
-        temperature: 0,
+        temperature: request.temperature ?? this.defaultTemperature,
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },

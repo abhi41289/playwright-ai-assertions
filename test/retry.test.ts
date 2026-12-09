@@ -9,6 +9,7 @@ const request: JudgeRequest = { task: 'meaning', actual: 'hi', reference: 'hello
 describe('isRetryableJudgeError', () => {
   it('skips auth and missing-model errors', () => {
     expect(isRetryableJudgeError(new Error('Anthropic judge needs an API key'))).toBe(false);
+    expect(isRetryableJudgeError(new Error('Anthropic judge temperature must be from 0 to 1, got 1.5.'))).toBe(false);
     expect(isRetryableJudgeError(new Error('OpenAI-compatible judge returned HTTP 401: unauthorized'))).toBe(false);
     expect(isRetryableJudgeError(new Error('Ollama judge returned HTTP 404: model "x" not found'))).toBe(false);
   });

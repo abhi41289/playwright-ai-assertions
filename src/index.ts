@@ -5,6 +5,7 @@ export { configureJudge, createJudge, getJudge, setJudge } from './config.js';
 export { judgeWithCache, cacheKey } from './cache.js';
 
 export { FakeJudge } from './judges/fake.js';
+export type { FakeJudgeOptions } from './judges/fake.js';
 export { OllamaJudge } from './judges/ollama.js';
 export type { OllamaJudgeOptions } from './judges/ollama.js';
 export { OpenAICompatibleJudge } from './judges/openai.js';

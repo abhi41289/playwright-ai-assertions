@@ -24,7 +24,7 @@ export function cacheKey(judgeId: string, request: JudgeRequest, extras: Record<
 }
 
 export interface JudgeWithCacheOptions {
-  /** Extra fields folded into the cache key (e.g. `{ samples: 3 }`). */
+  /** Extra fields folded into the cache key (e.g. `{ sample: 2 }` for the third majority-vote sample). */
   extras?: Record<string, unknown>;
 }
 
@@ -40,9 +40,12 @@ export async function judgeWithCache(
   options: JudgeWithCacheOptions = {},
 ): Promise<CachedVerdict> {
   const promptVersion = judge.promptVersion;
+  // Temperature 0 is the deterministic default, so it stays out of the key and older verdicts still match.
+  const temperature = request.temperature ?? judge.defaultTemperature;
   const extras: Record<string, unknown> = {
     ...(options.extras ?? {}),
     ...(promptVersion !== undefined ? { promptVersion } : {}),
+    ...(temperature ? { temperature } : {}),
   };
   const key = cacheKey(judge.id, request, extras);
   const file = join(dir, `${key}.json`);
@@ -51,10 +54,12 @@ export async function judgeWithCache(
     const saved = await readVerdict(file);
     if (saved) return { verdict: saved, fromCache: true, key };
     if (mode === 'replay') {
+      const sample = typeof extras.sample === 'number' ? `, sample ${extras.sample + 1}` : '';
       throw new Error(
-        `No saved verdict for this assertion (cache mode "replay", judge "${judge.id}", key ${key}).\n` +
+        `No saved verdict for this assertion (cache mode "replay", judge "${judge.id}"${sample}, key ${key}).\n` +
           `Run the tests once with cache: 'record' and a judge available, then commit the "${dir}" folder.\n` +
-          `A miss can also mean the judge prompt changed (prompt version is part of the cache key); re-record after prompt or model updates.`,
+          `A miss can also mean the judge prompt changed (prompt version is part of the cache key); re-record after prompt or model updates.\n` +
+          `Raising samples, or changing temperature, also needs a re-record: each sample is saved separately.`,
       );
     }
   }

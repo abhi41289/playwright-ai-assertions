@@ -16,7 +16,12 @@ export interface AssertionRecord {
   /** Present when `samples` > 1 (majority voting). */
   samples?: number;
   passRate?: number;
+  /** Score of each sample, in call order. The reported `score` is their median. */
   scores?: number[];
+  /** How many of the samples came from the cache. */
+  cachedSamples?: number;
+  /** Judge temperature, when one was configured. */
+  temperature?: number;
 }
 
 /**

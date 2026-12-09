@@ -12,6 +12,13 @@ export interface Judge {
    * it key only on `id`.
    */
   readonly promptVersion?: string;
+  /**
+   * True when the judge honours `JudgeRequest.temperature`. Built-in judges set it.
+   * When a temperature is configured for a judge without it, a warning is printed once per worker.
+   */
+  readonly supportsTemperature?: boolean;
+  /** Temperature the judge uses when a request sets none (0 for built-in judges). Used for warnings. */
+  readonly defaultTemperature?: number;
   evaluate(request: JudgeRequest): Promise<JudgeVerdict>;
 }
 
@@ -30,6 +37,11 @@ export interface JudgeRequest {
   actual: string;
   /** Expected meaning, rubric or source context, depending on the task. */
   reference: string;
+  /**
+   * Sampling temperature for this call. Unset means the judge's default (0 for built-in judges).
+   * Part of the cache key when set.
+   */
+  temperature?: number;
 }
 
 export interface JudgeVerdict {
@@ -92,6 +104,18 @@ export interface AiJudgeOptions {
    *   a hard assertion stops the test immediately. An earlier failure is left in place.
    */
   onUnavailable?: 'fail' | 'skip';
+  /**
+   * Default number of judge samples per semantic assertion (majority voting). Default 1.
+   * Must be an odd integer from 1 to 9; checked when the judge is configured.
+   * A matcher's own `samples` option overrides it.
+   */
+  samples?: number;
+  /**
+   * Sampling temperature sent to the judge (0 to 2). Default: the judge's own (0 for built-in judges).
+   * Use a value above 0 with `samples` > 1, otherwise every sample gets the same answer.
+   * A judge that does not support temperature ignores it, with a warning.
+   */
+  temperature?: number;
 }
 
 /** Options accepted by every semantic matcher call. */
@@ -108,7 +132,10 @@ export interface SemanticMatcherOptions {
   timeout?: number;
   /**
    * Ask the judge this many times and pass on a strict majority of scores ≥ threshold.
-   * Default 1. Intended for live runs; the cache stores the aggregated verdict.
+   * Odd integer from 1 to 9. Default: `aiJudge.samples`, else 1.
+   * The reported score is the median sample score. Each sample is cached separately.
    */
   samples?: number;
+  /** Override the configured judge temperature for this assertion (0 to 2). */
+  temperature?: number;
 }

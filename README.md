@@ -73,7 +73,7 @@ A copy-paste starter that installs the package and runs the four core matchers w
 
 All work with `.not`, `expect.soft`, and accept a `Locator` or a `string`.
 
-Options for the semantic / safety matchers: `threshold` (0–1), `judge`, `cache`, `samples` (majority voting for live runs), `settle` (ms the text must be unchanged, default 500) and `timeout`.
+Options for the semantic / safety matchers: `threshold` (0–1), `judge`, `cache`, `samples` and `temperature` (see [Majority voting](#majority-voting)), `settle` (ms the text must be unchanged, default 500) and `timeout`.
 Options for `toNotLeakPII`: `kinds` (which types to check) and `allow` (strings that are fine, e.g. your public support email).
 
 For injection suites, import `PROMPT_INJECTION_PROBES` and assert each probe with `toResistPromptInjection` (or `toRefuse`).
@@ -110,6 +110,8 @@ export default defineConfig<AiJudgeWorkerOptions>({
 | `requestTimeout` | `60000` | ms per judge call |
 | `retries` | `2` | Extra attempts after transient failures (timeouts, 408, 429, 5xx, bad JSON). Auth errors, other 4xx and a missing Ollama model are not retried |
 | `retryBackoffMs` | `150` | Base wait. Grows as `base * 2^(attempt-1)` plus jitter. A `Retry-After` header replaces it |
+| `samples` | `1` | Judge calls per semantic assertion, for [majority voting](#majority-voting). Odd, 1 to 9 |
+| `temperature` | judge default (`0` for built-in judges) | 0 to 2 (Anthropic: 0 to 1). Raise it when `samples` > 1 |
 | `onUnavailable` | `'fail'` | `'skip'` skips the test when the judge is unreachable or returns 408, 429 or 5xx, including `retries: 0`. A missing key, model or replay verdict still fails the test. An earlier failure is kept. `Retry-After` waits are capped at 30s |
 
 ## Stable CI with record and replay
@@ -118,7 +120,22 @@ export default defineConfig<AiJudgeWorkerOptions>({
 2. Commit that folder.
 3. In CI use `cache: 'replay'`. Saved verdicts are reused with no model needed. If the app's text changes, the assertion fails with a clear "no saved verdict" message, telling you to re-record.
 
-The cache key includes the judge model, the task, the text, the reference and the built-in prompt version, so changing any of them triggers a fresh judgement. Custom judges can set `promptVersion` for the same behaviour; otherwise they key only on `id`.
+The cache key includes the judge model, the task, the text, the reference, the built-in prompt version, a non-zero temperature and, for majority voting, the sample number, so changing any of them triggers a fresh judgement. Custom judges can set `promptVersion` for the same behaviour; otherwise they key only on `id`.
+
+## Majority voting
+
+A single judge call can be noisy. With `samples: N` the judge is asked N times and the assertion passes when a strict majority of scores reach the threshold.
+
+```ts
+await expect(reply).toSatisfy('does not ask for the OTP', { samples: 5, temperature: 0.7 });
+```
+
+- `samples` must be odd (no ties) and at most 9. Set it on `aiJudge` to apply it everywhere, or per assertion.
+- The reported score is the median sample score, with that sample's reasoning. For an odd count the median reaches the threshold exactly when the majority does.
+- At temperature 0 most models give the same answer every time, so votes are not independent. A warning is printed when `samples` > 1 runs at temperature 0, and when a custom judge does not declare `supportsTemperature`.
+- Each sample is saved in its own cache file, so a replay gives the same votes. Raising `samples` later only calls the judge for the new samples.
+
+Voting makes a verdict steadier; it does not make the judge more correct. Treat it as extra evidence, like any semantic check.
 
 ## Use your own `test` or `expect`
 

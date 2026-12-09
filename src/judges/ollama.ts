@@ -7,6 +7,8 @@ export interface OllamaJudgeOptions {
   /** Default: OLLAMA_HOST env var or http://localhost:11434 */
   baseUrl?: string;
   requestTimeout?: number;
+  /** Default sampling temperature. Default 0. A request's own `temperature` overrides it. */
+  temperature?: number;
 }
 
 interface OllamaChatResponse {
@@ -19,15 +21,19 @@ interface OllamaChatResponse {
 export class OllamaJudge implements Judge {
   readonly id: string;
   readonly promptVersion = PROMPT_VERSION;
+  readonly supportsTemperature = true;
   private readonly model: string;
   private readonly baseUrl: string;
   private readonly timeout: number;
+  /** Temperature used when a request does not set one. */
+  readonly defaultTemperature: number;
 
   constructor(options: OllamaJudgeOptions = {}) {
     this.model = options.model ?? 'llama3.1:8b';
     this.baseUrl = trimSlash(options.baseUrl ?? process.env.OLLAMA_HOST ?? 'http://localhost:11434');
     assertAbsoluteHttpUrl(this.baseUrl, 'Ollama baseUrl');
     this.timeout = options.requestTimeout ?? 60_000;
+    this.defaultTemperature = options.temperature ?? 0;
     this.id = `ollama:${this.model}`;
   }
 
@@ -40,7 +46,7 @@ export class OllamaJudge implements Judge {
           model: this.model,
           stream: false,
           format: 'json',
-          options: { temperature: 0 },
+          options: { temperature: request.temperature ?? this.defaultTemperature },
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
             { role: 'user', content: buildUserPrompt(request) },
