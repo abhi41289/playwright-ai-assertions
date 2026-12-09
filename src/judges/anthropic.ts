@@ -75,7 +75,7 @@ export class AnthropicJudge implements Judge {
 
 /** The Messages API accepts 0 to 1; fail before the call instead of on a 400. */
 function assertAnthropicTemperature(temperature: number): void {
-  if (temperature > 1) {
+  if (!Number.isFinite(temperature) || temperature < 0 || temperature > 1) {
     throw new JudgeConfigError(`Anthropic judge temperature must be from 0 to 1, got ${temperature}.`);
   }
 }

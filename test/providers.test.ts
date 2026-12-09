@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AnthropicJudge } from '../src/judges/anthropic.js';
-import { JudgeTransportError, parseRetryAfter } from '../src/judges/http.js';
+import { JudgeConfigError, JudgeTransportError, parseRetryAfter } from '../src/judges/http.js';
 import { isAvailabilityFailure } from '../src/judges/retry.js';
 import { OllamaJudge } from '../src/judges/ollama.js';
 import { OpenAICompatibleJudge } from '../src/judges/openai.js';
@@ -251,5 +251,11 @@ describe('judge temperature', () => {
     );
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(() => new AnthropicJudge({ apiKey: 'k', temperature: 1.1 })).toThrow(/from 0 to 1/);
+    expect(() => new AnthropicJudge({ apiKey: 'k', temperature: -0.1 })).toThrow(JudgeConfigError);
+    expect(() => new AnthropicJudge({ apiKey: 'k', temperature: Number.NaN })).toThrow(JudgeConfigError);
+    for (const bad of [-0.1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      await expect(new AnthropicJudge({ apiKey: 'k' }).evaluate({ ...request, temperature: bad })).rejects.toThrow(JudgeConfigError);
+    }
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });
