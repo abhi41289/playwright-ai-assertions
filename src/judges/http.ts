@@ -1,6 +1,7 @@
 /** Shared across the ESM and CJS builds, which each have their own copy of these classes. */
 const transportBrand = Symbol.for('playwright-ai-assertions.JudgeTransportError');
 const httpBrand = Symbol.for('playwright-ai-assertions.JudgeHttpError');
+const configBrand = Symbol.for('playwright-ai-assertions.JudgeConfigError');
 
 /**
  * The judge could not be reached (network, timeout, or a response body that never arrived).
@@ -29,12 +30,26 @@ export class JudgeHttpError extends Error {
   }
 }
 
+/** A judge setting the service would reject (e.g. an out-of-range temperature). Never retried. */
+export class JudgeConfigError extends Error {
+  readonly [configBrand] = true;
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'JudgeConfigError';
+  }
+}
+
 function hasBrand(error: unknown, brand: symbol): boolean {
   return typeof error === 'object' && error !== null && (error as Record<symbol, unknown>)[brand] === true;
 }
 
 export function isJudgeTransportError(error: unknown): error is JudgeTransportError {
   return error instanceof JudgeTransportError || hasBrand(error, transportBrand);
+}
+
+export function isJudgeConfigError(error: unknown): error is JudgeConfigError {
+  return error instanceof JudgeConfigError || hasBrand(error, configBrand);
 }
 
 export function isJudgeHttpError(error: unknown): error is JudgeHttpError {

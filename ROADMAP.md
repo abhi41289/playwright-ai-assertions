@@ -165,15 +165,15 @@ Core path landed: `retries` (default 2), exponential `retryBackoffMs` with jitte
 - [x] README recipe: "hard-gate on deterministic checks, soft-check meaning"
 - [x] Soft registration works with extended matchers
 
-### S3. Majority voting and pass rate — #16 · M · depends on S1 · 🟡 partial
+### S3. Majority voting and pass rate — #16 · M · depends on S1 · ✅ done
 
 - [x] Per-assertion `samples` option (default 1) with strict-majority pass and pass-rate reporting
-- [ ] `samples` also on `aiJudge`; max 9; odd numbers only
-- [ ] `temperature` option + warn when `samples > 1` and temperature is 0
-- [ ] Reported score is the median (currently mean); reasoning from the median sample
+- [x] `samples` also on `aiJudge`; max 9; odd numbers only (checked when the judge is configured)
+- [x] `temperature` option + warn when `samples > 1` and temperature is 0, or when the judge does not support temperature
+- [x] Reported score is the median; reasoning from the median sample
 - [x] Attachment / failure message show pass rate and sample scores
-- [x] Cache key includes `samples`; aggregate verdict can be recorded/replayed
-- [ ] Cache stores every sample (not only the aggregate)
+- [x] Each sample is recorded and replayed on its own; the aggregate is recomputed from them (no aggregate file, `samples` is not in the key)
+- [x] Cache stores every sample (not only the aggregate); sample N's key includes its index
 - [x] Unit tests with a `FakeJudge` that returns a sequence of scores
 
 ### S4. Cost and latency summary reporter — #17 · M · depends on S3 (for sample counts)

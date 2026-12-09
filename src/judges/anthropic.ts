@@ -1,5 +1,5 @@
 import type { Judge, JudgeRequest, JudgeVerdict } from '../types.js';
-import { assertAbsoluteHttpUrl, postJson } from './http.js';
+import { assertAbsoluteHttpUrl, JudgeConfigError, postJson } from './http.js';
 import { buildUserPrompt, parseVerdict, PROMPT_VERSION, SYSTEM_PROMPT } from './prompt.js';
 
 export interface AnthropicJudgeOptions {
@@ -9,6 +9,8 @@ export interface AnthropicJudgeOptions {
   /** Default: ANTHROPIC_API_KEY env var. */
   apiKey?: string;
   requestTimeout?: number;
+  /** Default sampling temperature. Default 0. A request's own `temperature` overrides it. */
+  temperature?: number;
 }
 
 interface MessagesResponse {
@@ -20,10 +22,13 @@ interface MessagesResponse {
 export class AnthropicJudge implements Judge {
   readonly id: string;
   readonly promptVersion = PROMPT_VERSION;
+  readonly supportsTemperature = true;
   private readonly model: string;
   private readonly baseUrl: string;
   private readonly apiKey: string | undefined;
   private readonly timeout: number;
+  /** Temperature used when a request does not set one. */
+  readonly defaultTemperature: number;
 
   constructor(options: AnthropicJudgeOptions = {}) {
     this.model = options.model ?? 'claude-haiku-5-5';
@@ -31,6 +36,8 @@ export class AnthropicJudge implements Judge {
     assertAbsoluteHttpUrl(this.baseUrl, 'Anthropic baseUrl');
     this.apiKey = options.apiKey ?? process.env.ANTHROPIC_API_KEY;
     this.timeout = options.requestTimeout ?? 60_000;
+    this.defaultTemperature = options.temperature ?? 0;
+    assertAnthropicTemperature(this.defaultTemperature);
     this.id = `anthropic:${this.model}`;
   }
 
@@ -38,12 +45,14 @@ export class AnthropicJudge implements Judge {
     if (!this.apiKey) {
       throw new Error('Anthropic judge needs an API key: set ANTHROPIC_API_KEY or pass apiKey.');
     }
+    const temperature = request.temperature ?? this.defaultTemperature;
+    assertAnthropicTemperature(temperature);
     const data = (await postJson(
       `${this.baseUrl}/v1/messages`,
       {
         model: this.model,
         max_tokens: 512,
-        temperature: 0,
+        temperature,
         system: SYSTEM_PROMPT,
         messages: [{ role: 'user', content: buildUserPrompt(request) }],
       },
@@ -61,5 +70,12 @@ export class AnthropicJudge implements Judge {
       verdict.usage = { inputTokens: data.usage.input_tokens ?? 0, outputTokens: data.usage.output_tokens ?? 0 };
     }
     return verdict;
+  }
+}
+
+/** The Messages API accepts 0 to 1; fail before the call instead of on a 400. */
+function assertAnthropicTemperature(temperature: number): void {
+  if (!Number.isFinite(temperature) || temperature < 0 || temperature > 1) {
+    throw new JudgeConfigError(`Anthropic judge temperature must be from 0 to 1, got ${temperature}.`);
   }
 }

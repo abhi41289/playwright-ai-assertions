@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AnthropicJudge } from '../src/judges/anthropic.js';
-import { JudgeTransportError, parseRetryAfter } from '../src/judges/http.js';
+import { JudgeConfigError, JudgeTransportError, parseRetryAfter } from '../src/judges/http.js';
 import { isAvailabilityFailure } from '../src/judges/retry.js';
 import { OllamaJudge } from '../src/judges/ollama.js';
 import { OpenAICompatibleJudge } from '../src/judges/openai.js';
@@ -219,5 +219,43 @@ describe('AnthropicJudge', () => {
   it('fails clearly without an API key', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', '');
     await expect(new AnthropicJudge().evaluate(request)).rejects.toThrow(/ANTHROPIC_API_KEY/);
+  });
+});
+
+describe('judge temperature', () => {
+  const reply = { message: { content: '{"score":1,"reasoning":"ok"}' } };
+
+  it('Ollama uses the request temperature, then the constructor default', async () => {
+    let fetch = mockFetch(200, reply);
+    await new OllamaJudge({ temperature: 0.4 }).evaluate(request);
+    expect(sentBody(fetch)).toMatchObject({ options: { temperature: 0.4 } });
+
+    fetch = mockFetch(200, reply);
+    await new OllamaJudge({ temperature: 0.4 }).evaluate({ ...request, temperature: 0.9 });
+    expect(sentBody(fetch)).toMatchObject({ options: { temperature: 0.9 } });
+  });
+
+  it('OpenAI-compatible sends the request temperature', async () => {
+    const fetch = mockFetch(200, { choices: [{ message: { content: '{"score":1}' } }] });
+    await new OpenAICompatibleJudge({ apiKey: 'k' }).evaluate({ ...request, temperature: 1.2 });
+    expect(sentBody(fetch)).toMatchObject({ temperature: 1.2 });
+  });
+
+  it('Anthropic sends the request temperature and rejects values above 1 before calling', async () => {
+    const fetch = mockFetch(200, { content: [{ type: 'text', text: '{"score":1}' }] });
+    await new AnthropicJudge({ apiKey: 'k' }).evaluate({ ...request, temperature: 0.6 });
+    expect(sentBody(fetch)).toMatchObject({ temperature: 0.6 });
+
+    await expect(new AnthropicJudge({ apiKey: 'k' }).evaluate({ ...request, temperature: 1.5 })).rejects.toThrow(
+      /temperature must be from 0 to 1, got 1\.5/,
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(() => new AnthropicJudge({ apiKey: 'k', temperature: 1.1 })).toThrow(/from 0 to 1/);
+    expect(() => new AnthropicJudge({ apiKey: 'k', temperature: -0.1 })).toThrow(JudgeConfigError);
+    expect(() => new AnthropicJudge({ apiKey: 'k', temperature: Number.NaN })).toThrow(JudgeConfigError);
+    for (const bad of [-0.1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      await expect(new AnthropicJudge({ apiKey: 'k' }).evaluate({ ...request, temperature: bad })).rejects.toThrow(JudgeConfigError);
+    }
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

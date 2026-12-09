@@ -24,8 +24,10 @@ export function cacheKey(judgeId: string, request: JudgeRequest, extras: Record<
 }
 
 export interface JudgeWithCacheOptions {
-  /** Extra fields folded into the cache key (e.g. `{ samples: 3 }`). */
+  /** Extra fields folded into the cache key (e.g. `{ sample: 2 }` for the third majority-vote sample). */
   extras?: Record<string, unknown>;
+  /** Shown in a replay miss, e.g. 'sample 1 of 3'. Not part of the key. */
+  label?: string;
 }
 
 /**
@@ -40,9 +42,11 @@ export async function judgeWithCache(
   options: JudgeWithCacheOptions = {},
 ): Promise<CachedVerdict> {
   const promptVersion = judge.promptVersion;
+  const temperature = temperatureForKey(request.temperature, judge.defaultTemperature);
   const extras: Record<string, unknown> = {
     ...(options.extras ?? {}),
     ...(promptVersion !== undefined ? { promptVersion } : {}),
+    ...(temperature !== undefined ? { temperature } : {}),
   };
   const key = cacheKey(judge.id, request, extras);
   const file = join(dir, `${key}.json`);
@@ -51,10 +55,12 @@ export async function judgeWithCache(
     const saved = await readVerdict(file);
     if (saved) return { verdict: saved, fromCache: true, key };
     if (mode === 'replay') {
+      const sample = options.label !== undefined ? `, ${options.label}` : '';
       throw new Error(
-        `No saved verdict for this assertion (cache mode "replay", judge "${judge.id}", key ${key}).\n` +
+        `No saved verdict for this assertion (cache mode "replay", judge "${judge.id}"${sample}, key ${key}).\n` +
           `Run the tests once with cache: 'record' and a judge available, then commit the "${dir}" folder.\n` +
-          `A miss can also mean the judge prompt changed (prompt version is part of the cache key); re-record after prompt or model updates.`,
+          `A miss can also mean the judge prompt changed (prompt version is part of the cache key); re-record after prompt or model updates.\n` +
+          `Raising samples, or changing temperature, also needs a re-record: each sample is saved separately.`,
       );
     }
   }
@@ -76,6 +82,18 @@ export async function judgeWithCache(
     await rename(tmp, file);
   }
   return { verdict, fromCache: false, key };
+}
+
+/**
+ * Temperature to fold into the cache key, or undefined to leave it out.
+ * A known default of 0 stays out of the key, so older verdicts still match.
+ * An explicit 0 is kept when the judge's default is unknown, because that judge may not default to 0.
+ */
+export function temperatureForKey(requested: number | undefined, judgeDefault: number | undefined): number | undefined {
+  const effective = requested ?? judgeDefault;
+  if (effective === undefined) return undefined;
+  if (effective === 0 && (requested === undefined || judgeDefault === 0)) return undefined;
+  return effective;
 }
 
 async function readVerdict(file: string): Promise<JudgeVerdict | undefined> {

@@ -1,4 +1,4 @@
-import { isJudgeHttpError, isJudgeTransportError } from './http.js';
+import { isJudgeConfigError, isJudgeHttpError, isJudgeTransportError } from './http.js';
 import type { Judge, JudgeRequest, JudgeVerdict } from '../types.js';
 
 /** Thrown when the judge cannot produce a verdict after retries (network, timeout, 5xx, etc.). */
@@ -25,6 +25,7 @@ function httpStatus(error: unknown): number | undefined {
 }
 
 export function isRetryableJudgeError(error: unknown): boolean {
+  if (isJudgeConfigError(error)) return false;
   const message = error instanceof Error ? error.message : String(error);
   if (/needs an API key|Unknown aiJudge provider|not pulled|must be an absolute http/i.test(message)) return false;
 
@@ -111,6 +112,8 @@ export function withRetries(
   return {
     id: judge.id,
     ...(judge.promptVersion !== undefined ? { promptVersion: judge.promptVersion } : {}),
+    ...(judge.supportsTemperature !== undefined ? { supportsTemperature: judge.supportsTemperature } : {}),
+    ...(judge.defaultTemperature !== undefined ? { defaultTemperature: judge.defaultTemperature } : {}),
     async evaluate(request: JudgeRequest): Promise<JudgeVerdict> {
       const attempts = retries + 1;
       let lastError: unknown;

@@ -23,7 +23,7 @@ _Last updated: 9 Dec 2026._
 |---|---|---|---|
 | v0.0 Foundation | 4 / 4 | 0 | Done |
 | v0.1 First usable release | ~16 / 20 | ~4 | R1–R4 + R6 done (this PR); R5 live write-up and R7 publish remain |
-| v0.2 Safety and reliability | ~5 / 8 partial | remaining | S1, S5 and S8 done; S2/S3 core shipped with criteria open; S4 not started |
+| v0.2 Safety and reliability | ~6 / 8 | remaining | S1, S3, S5 and S8 done; S2 core shipped with criteria open; S4 in progress (PR #39) |
 | v0.3 Credibility | 0 / 4 | 4 | #20–#23 |
 | Launch | 0 / 4 (1 partly done) | 4 | Repo public + topics; pin/article/post/CV remain |
 | Companion: agent-sandbox-redteam | 0 / 10 | 10 | Planned 2 Dec 2026; design in `docs/companion/agent-sandbox-redteam.md`; starts after R7 |
@@ -34,7 +34,7 @@ _Last updated: 9 Dec 2026._
 
 | Matcher | Status | Works on | Tests | Notes |
 |---|---|---|---|---|
-| `toMatchMeaning(expected, opts?)` | ✅ Merged | string, Locator, `.not`, soft | unit + e2e | Supports `samples` |
+| `toMatchMeaning(expected, opts?)` | ✅ Merged | string, Locator, `.not`, soft | unit + e2e | Supports `samples` and `temperature` |
 | `toSatisfy(criterion, opts?)` | ✅ Merged | string, Locator, `.not`, soft | unit + e2e | |
 | `toBeGroundedIn(source, opts?)` | ✅ Merged | string, Locator, `.not`, soft | unit + e2e | Lists unsupported claims on failure |
 | `toNotLeakPII(opts?)` | ✅ Merged | string, Locator, `.not` | unit + e2e | Phone false-positive fix from PR #30 |
@@ -58,9 +58,9 @@ _Last updated: 9 Dec 2026._
 |---|---|---|
 | `test`/`expect` with worker-scoped `aiJudge` | ✅ | Soft assertions covered for semantic matchers |
 | Locator text settling | ✅ | |
-| Verdict cache | ✅ | `samples` + `PROMPT_VERSION` in key; saved records store `promptVersion` (R2) |
-| HTML report attachments | ✅ | Can include `samples` / `passRate` / `scores` |
-| Majority voting (`samples`) | 🟡 Partial (S3) | Strict majority + pass-rate; mean score (not median yet) |
+| Verdict cache | ✅ | `PROMPT_VERSION`, sample index and non-zero temperature in key; one file per sample (S3) |
+| HTML report attachments | ✅ | Can include `samples` / `passRate` / `scores` / `cachedSamples` / `temperature` |
+| Majority voting (`samples`) | ✅ (S3) | Odd 1–9, settable on `aiJudge`; strict majority + pass rate; median score; per-sample cache; `temperature` option |
 | Build / CI / release workflow | ✅ / ✅ / 🟡 | Dual `exports` types (R3); Node 22+ (R4); release unused until npm token + tag |
 | Judge benchmark harness | 🟡 | `npm run bench:judge` from PR #32; live results still needed for R5 |
 | PII benchmark | ✅ | `npm run bench:pii` from PR #30 |
@@ -85,6 +85,7 @@ _Last updated: 9 Dec 2026._
 
 | Date | What happened |
 |---|---|
+| 9 Dec 2026 | S3 finished: `samples` and `temperature` on `aiJudge` (validated at setup), median score, one cache file per sample, warnings for temperature 0 voting and judges that ignore temperature. Old aggregate `samples` cache files need a re-record. |
 | 9 Dec 2026 | S5 done: safety matchers fail empty replies without calling the judge, judge prompts spell out partial compliance, probes carry an `id` and `attack` description, failure messages name the probe, and the README has a full safety-matchers section. |
 | 7 Dec 2026 | `expect.configure({ soft: true })` and `base.extend(aiMatchers)` record soft mode on an outage. A stalled error body is still classified from its HTTP status. |
 | 7 Dec 2026 | Soft versus hard skip is recorded by the package `expect`, so a custom expect message cannot change it. A bad judge URL and a retry that already saw a malformed reply are not outages. |
