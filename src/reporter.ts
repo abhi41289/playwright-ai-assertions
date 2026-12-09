@@ -54,6 +54,11 @@ interface Totals {
   unavailable: number;
   /** Assertions answered from the verdict cache without a model call. */
   cacheHits: number;
+  /**
+   * Live verdicts with no call data, e.g. attachments written by an older version of this
+   * package in a merged report. Their calls, latency and tokens are missing from the totals.
+   */
+  untracked: number;
   /** Live requests to a judge model. With `samples: N`, one assertion makes N calls. */
   liveCalls: number;
   /** Live calls whose judge reported token counts. */
@@ -124,6 +129,7 @@ function emptyTotals(): Totals {
     failed: 0,
     unavailable: 0,
     cacheHits: 0,
+    untracked: 0,
     liveCalls: 0,
     callsWithUsage: 0,
     inputTokens: 0,
@@ -176,7 +182,10 @@ export function summarize(
     else t.failed++;
 
     const calls = Array.isArray(record.judgeCalls) ? record.judgeCalls : [];
-    if (calls.length === 0 && record.fromCache) t.cacheHits++;
+    if (calls.length === 0) {
+      if (record.fromCache) t.cacheHits++;
+      else t.untracked++;
+    }
     for (const call of calls) {
       t.liveCalls++;
       const latency = finite(call?.latencyMs);
@@ -205,39 +214,40 @@ export function summarize(
     if (price && totals.liveCalls > 0) {
       const amount =
         (totals.inputTokens / 1_000_000) * price.inputPerMTok + (totals.outputTokens / 1_000_000) * price.outputPerMTok;
-      totals.cost = { amount, partial: complete < totals.liveCalls };
+      totals.cost = { amount, partial: complete < totals.liveCalls || totals.untracked > 0 };
       anyCost = true;
       costAmount += amount;
       costPartial ||= totals.cost.partial;
     }
     judges.push({ judge, ...totals });
-    allLatencies.push(...latencies);
+    // A loop, not push(...spread): merged reports can hold more samples than the argument limit.
+    for (const latency of latencies) allLatencies.push(latency);
 
     total.assertions += totals.assertions;
     total.passed += totals.passed;
     total.failed += totals.failed;
     total.unavailable += totals.unavailable;
     total.cacheHits += totals.cacheHits;
+    total.untracked += totals.untracked;
     total.liveCalls += totals.liveCalls;
     total.callsWithUsage += totals.callsWithUsage;
     total.inputTokens += totals.inputTokens;
     total.outputTokens += totals.outputTokens;
   }
   total.latency = latencyStats(allLatencies);
-  // A judge with live calls but no price makes the run total a lower bound as well.
+  // A judge with live calls but no price, or untracked verdicts, make the run total a lower bound as well.
   const unpriced = judges.some((j) => j.liveCalls > 0 && j.cost === undefined);
-  if (anyCost) total.cost = { amount: costAmount, partial: costPartial || unpriced };
+  if (anyCost) total.cost = { amount: costAmount, partial: costPartial || unpriced || total.untracked > 0 };
 
+  // Untracked verdicts were live (not from the cache), so they rule out a replay claim.
   const mode: RunSummary['mode'] =
-    total.liveCalls > 0
+    total.liveCalls > 0 || total.untracked > 0
       ? 'live'
       : total.cacheHits > 0
         ? 'cache-only'
         : total.unavailable > 0
           ? 'unavailable'
-          : total.assertions > 0
-            ? 'cache-only'
-            : 'none';
+          : 'none';
   return { ...total, mode, patternChecks, judges, unreadableAttachments };
 }
 
@@ -310,6 +320,7 @@ export function formatSummary(summary: RunSummary, options: Pick<AIAssertionsRep
   if (summary.unavailable) outcome.push(`${summary.unavailable} skipped, judge unavailable`);
   lines.push(`  Assertions      ${summary.assertions} judged (${outcome.join(', ')})`);
   if (patternLine) lines.push(patternLine);
+  // Live calls are judge evaluations: retries inside one evaluation count once.
   lines.push(`  Judge calls     ${summary.liveCalls} live, ${summary.cacheHits} answered from cache`);
 
   if (summary.mode === 'cache-only') {
@@ -340,6 +351,11 @@ export function formatSummary(summary: RunSummary, options: Pick<AIAssertionsRep
       );
     } else {
       lines.push('  Tokens          not reported by the judge');
+    }
+    if (summary.untracked) {
+      lines.push(
+        `  Untracked       ${summary.untracked} live verdict(s) had no call data (older attachments?); totals above are incomplete`,
+      );
     }
     if (summary.cost) {
       lines.push(`  Est. cost       ${formatCost(summary.cost, currency)} (from your prices; an estimate, not a bill)`);
@@ -406,7 +422,7 @@ export class AIAssertionsReporter implements Reporter {
 
   onTestEnd(_test: TestCase, result: TestResult): void {
     const { records, unreadable } = readRecords(result.attachments);
-    this.records.push(...records);
+    for (const record of records) this.records.push(record);
     this.unreadable += unreadable;
   }
 

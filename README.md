@@ -155,7 +155,8 @@ AI assertions summary
 The numbers above are illustrative. What it counts:
 
 - **Assertions** are the model-judged matchers. `toNotLeakPII` is listed apart, because it never calls a model. A test skipped by `onUnavailable: 'skip'` is shown as "skipped, judge unavailable".
-- **Live calls** are real requests to the judge in this run. `samples: 3` makes three. A verdict from `.ai-judge-cache` makes none.
+- **Live calls** are judge evaluations in this run. `samples: 3` makes three. A verdict from `.ai-judge-cache` makes none. Retries inside one evaluation (`retries`) do not add to the count, so the number of HTTP requests can be higher; their time is included in that call's latency.
+- Verdicts recorded by an older version of this package (for example in a merged blob report) have no call data. They are shown as **untracked**, and the totals are marked incomplete.
 - **Latency** is the wall-clock time of each live call, including retries and backoff, as p50/p95 (nearest rank) and max.
 - **Tokens** are what the judge service reported (Ollama, OpenAI-compatible and Anthropic all do). A custom judge that returns no `usage` shows "not reported".
 - **Cost** appears only for judges you priced. There is no built-in price table, because prices change. It is shown as `≥` when some calls had no token counts or no price. Local Ollama runs are free, so leave them out or price them at 0.

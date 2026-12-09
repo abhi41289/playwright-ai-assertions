@@ -153,6 +153,28 @@ describe('summarize', () => {
     expect(mixed).toContain('the judge was unreachable for 1 assertion(s)');
   });
 
+  it('keeps legacy live records without call data visible instead of calling them replay', () => {
+    const legacy: AssertionRecord = { matcher: 'toMatchMeaning', judge: 'p:a', pass: true, negated: false, fromCache: false, actual: 'x' };
+    const allLegacy = summarize([legacy, legacy]);
+    expect(allLegacy.mode).toBe('live');
+    expect(allLegacy).toMatchObject({ untracked: 2, cacheHits: 0, liveCalls: 0 });
+    const text = formatSummary(allLegacy);
+    expect(text).not.toContain('Replay mode');
+    expect(text).toContain('Untracked       2 live verdict(s) had no call data');
+
+    const prices = { a: { inputPerMTok: 1, outputPerMTok: 1 } };
+    const mixed = summarize([legacy, live('p:a', true, [{ latencyMs: 1, inputTokens: 5, outputTokens: 5 }])], { prices });
+    expect(mixed.cost?.partial).toBe(true);
+    expect(mixed.judges[0]?.cost?.partial).toBe(true);
+  });
+
+  it('handles very many latency samples', () => {
+    const calls = Array.from({ length: 200_000 }, (_, i) => ({ latencyMs: i % 100 }));
+    const summary = summarize([live('j', true, calls)]);
+    expect(summary.latency?.count).toBe(200_000);
+    expect(summary.latency?.p95).toBe(94);
+  });
+
   it('ignores bad numbers instead of poisoning totals', () => {
     const summary = summarize([
       live('j', true, [{ latencyMs: Number.NaN, inputTokens: -5 } as never, { latencyMs: 4, outputTokens: 2 }]),
