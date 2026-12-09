@@ -59,7 +59,12 @@ async function evaluateWithSamples(
 
   const results: CachedVerdict[] = [];
   for (let index = 0; index < samples; index++) {
-    results.push(await judgeWithCache(judge, request, mode, dir, { extras: sampleCacheExtras(index) }));
+    results.push(
+      await judgeWithCache(judge, request, mode, dir, {
+        extras: sampleCacheExtras(index),
+        ...(samples > 1 ? { label: `sample ${index + 1} of ${samples}` } : {}),
+      }),
+    );
   }
   const cachedSamples = results.filter((r) => r.fromCache).length;
   const verdicts = results.map((r) => r.verdict);
