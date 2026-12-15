@@ -4,6 +4,7 @@
 
 [![CI](https://github.com/abhi41289/playwright-ai-assertions/actions/workflows/ci.yml/badge.svg)](https://github.com/abhi41289/playwright-ai-assertions/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![npm (next)](https://img.shields.io/npm/v/playwright-ai-assertions/next?label=npm%40next)](https://www.npmjs.com/package/playwright-ai-assertions)
 ![Status: alpha](https://img.shields.io/badge/status-alpha-orange)
 
 ## The problem
@@ -52,7 +53,7 @@ test('payment bot confirms the transfer', async ({ page }) => {
 ## Install
 
 ```bash
-npm i -D playwright-ai-assertions
+npm i -D playwright-ai-assertions@next   # alpha releases are published under the next tag
 ollama pull llama3.1:8b   # or any model you prefer
 ```
 

@@ -57,7 +57,7 @@ jobs:
           registry-url: https://registry.npmjs.org
       - name: Install npm with trusted publishing support
         run: npm install -g npm@11.5.1
-      - name: Publish (pre-releases go to the "next" tag)
+      - name: Publish (versions with a pre-release suffix go to the "next" tag)
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
@@ -66,8 +66,11 @@ jobs:
           if [ -z "${NODE_AUTH_TOKEN}" ]; then
             unset NODE_AUTH_TOKEN
           fi
-          if [ "${{ github.event.release.prerelease }}" = "true" ]; then
-            npm publish --ignore-scripts --provenance --access public --tag next
-          else
-            npm publish --ignore-scripts --provenance --access public
-          fi
+          # Decide the dist-tag from the version itself, so a release that was not
+          # ticked as "pre-release" on GitHub still goes to "next" (npm 11 refuses
+          # to publish a prerelease version without an explicit --tag).
+          VERSION="$(node -p 'require("./package.json").version')"
+          case "$VERSION" in
+            *-*) npm publish --ignore-scripts --provenance --access public --tag next ;;
+            *)   npm publish --ignore-scripts --provenance --access public ;;
+          esac
