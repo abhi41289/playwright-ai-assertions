@@ -55,13 +55,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm pack
+      - name: Pack
+        id: pack
+        run: echo "tarball=$(npm pack --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s)[0].filename))')" >> "$GITHUB_OUTPUT"
       - name: Install packed tarball into examples/basic
         working-directory: examples/basic
         run: |
           # Naming the file dependency forces npm to rehash the tarball this job
           # just packed. A bare --package-lock-only keeps the previous integrity.
-          npm install --package-lock-only playwright-ai-assertions@file:../../playwright-ai-assertions-0.1.0-alpha.0.tgz
+          # The tarball name comes from npm pack, so a version bump doesn't break this job.
+          npm install --package-lock-only "playwright-ai-assertions@file:../../${{ steps.pack.outputs.tarball }}"
           npm ci
           npx playwright install chromium
       - name: ESM consumer smoke

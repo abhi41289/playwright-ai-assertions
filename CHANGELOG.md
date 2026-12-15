@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-alpha.0 (release date: set on publish day)
+
+First public release, published to npm under the `next` tag.
 
 ### Added
 - Cost and latency reporter at `playwright-ai-assertions/reporter` (`AIAssertionsReporter`, S4). Prints assertions, pass/fail, live calls versus cache hits, p50/p95 latency, tokens, and an optional cost from your own `prices`; can also write JSON. Each `ai-judge · *` attachment now includes `judgeCalls` (per-call latency and tokens) and `latencyMs`
@@ -30,9 +32,7 @@
 - `engines.node` and tsup target raised to Node 22+ (R4)
 - Declared `"sideEffects": false` for cleaner tree-shaking
 
-## 0.1.0-alpha.0 (unreleased)
-
-First working version.
+### Core (first working version)
 
 - Matchers: `toMatchMeaning`, `toSatisfy`, `toBeGroundedIn`, `toNotLeakPII` for strings and Locators, with `.not` support
 - Locators: waits for text to stop changing before judging (streamed replies)
